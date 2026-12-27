@@ -1,0 +1,31 @@
+# Build & IDE outputs
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+*.dmp
+TestResults/
+scratch/
+
+# Published outputs & installer artifacts (upload installers via GitHub Releases)
+publish/
+installer/out/
+
+# Large external binaries (>100 MB, not stored in Git)
+src/Cero.App/libmpv-2.dll
+installer/WindowsAppRuntimeInstall-x64.exe
+
+# Local developer settings / launch overrides
+*.DotSettings.user
+
+# Internal docs & architecture notes (keep public README and third-party notices)
+*.md
+!README.md
+!THIRD_PARTY_NOTICES.md
+

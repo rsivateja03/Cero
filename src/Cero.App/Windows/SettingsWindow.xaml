@@ -1,0 +1,1445 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Cero.App.Windows.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    Title="Cero Settings">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid RowSpacing="0">
+        <Grid.Resources>
+            <Style x:Key="HintTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+            <Style x:Key="SectionHeadingStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="2,10,0,2" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <Style x:Key="SettingsPageScrollStyle" TargetType="ScrollViewer">
+                <Setter Property="Padding" Value="24,20,24,24" />
+                <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            </Style>
+
+            <Style x:Key="SettingsPageStackStyle" TargetType="StackPanel">
+                <Setter Property="Spacing" Value="8" />
+                <Setter Property="MaxWidth" Value="920" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </Style>
+
+            <Style x:Key="ChipGroupCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="16,14" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="ChipGroupHeaderStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <Style x:Key="SettingsApplyButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Content" Value="&#xE73E;" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="ToolTipService.ToolTip" Value="Apply (Enter)" />
+            </Style>
+
+            <!-- Inherits DefaultButtonStyle so WinUI 11 rounded corners and hover states stay native -->
+            <Style x:Key="SettingsResetButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Content" Value="&#xE7A7;" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="ToolTipService.ToolTip" Value="Reset to default" />
+            </Style>
+
+            <Style x:Key="ShortcutCardBorderStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="ShortcutDividerStyle" TargetType="Border">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="ShortcutKeycapBorderStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+            </Style>
+
+            <Style x:Key="ShortcutUnboundBorderStyle" TargetType="Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+            </Style>
+
+            <Style x:Key="ShortcutCaptureBoxStyle" TargetType="Border">
+                <Setter Property="Height" Value="62" />
+                <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1.5" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="ShortcutKeycapButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+                <Setter Property="Padding" Value="4,2,4,2" />
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="CornerRadius" Value="5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="ShortcutCardIconButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+                <Setter Property="Width" Value="26" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="ShortcutModifiedDotStyle" TargetType="Ellipse">
+                <Setter Property="Width" Value="5" />
+                <Setter Property="Height" Value="5" />
+                <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0,0,1,0" />
+            </Style>
+
+            <Style x:Key="ShortcutConflictTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            </Style>
+
+            <Style x:Key="RestartBadgeStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorCautionBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="6,2" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="RestartBadgeTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            </Style>
+        </Grid.Resources>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Title Bar matching main player's boxless scale + red-accent close button -->
+        <Grid x:Name="SettingsTitleBar" Grid.Row="0" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="SettingsDragArea" Grid.Column="0" Background="Transparent">
+                <TextBlock
+                    Text="Settings"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                    Margin="16,0,0,0" />
+            </Grid>
+
+            <Button
+                x:Name="SettingsCloseButton"
+                Grid.Column="1"
+                Style="{StaticResource PlayerCloseCaptionButtonStyle}"
+                Height="36"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                ToolTipService.ToolTip="Close"
+                Click="SettingsCloseButton_Click">
+                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8BB;" FontSize="10" IsHitTestVisible="False" />
+            </Button>
+        </Grid>
+
+        <NavigationView
+            x:Name="SettingsNav"
+            Grid.Row="1"
+            PaneDisplayMode="Left"
+            IsPaneOpen="False"
+            IsPaneToggleButtonVisible="True"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            OpenPaneLength="188"
+            CompactPaneLength="48"
+            PaneOpening="SettingsNav_PaneOpening"
+            PaneClosing="SettingsNav_PaneClosing"
+            SelectionChanged="Nav_SelectionChanged">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="General" Tag="General" IsSelected="True">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Playback" Tag="Playback">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE768;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Video" Tag="Video">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE714;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Audio" Tag="Audio">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8D6;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Subtitles" Tag="Subtitles">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xED1E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Interface" Tag="UI">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE771;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Input" Tag="Input">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE962;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Shortcuts" Tag="Shortcuts">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE92E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="About &amp; Data" Tag="About">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE946;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.PaneFooter>
+                <Grid Margin="8,0,8,12">
+                    <Button
+                        x:Name="NavReloadButton"
+                        Style="{StaticResource DefaultButtonStyle}"
+                        HorizontalAlignment="Stretch"
+                        Padding="8,6"
+                        ToolTipService.ToolTip="Reload player"
+                        Click="ReloadPlayer_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                            <TextBlock x:Name="NavReloadLabel" Text="Reload player" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NavReloadAccentButton"
+                        Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Stretch"
+                        Padding="8,6"
+                        Visibility="Collapsed"
+                        ToolTipService.ToolTip="Reload player"
+                        Click="ReloadPlayer_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                            <TextBlock x:Name="NavReloadAccentLabel" Text="Reload player" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </NavigationView.PaneFooter>
+
+            <Grid>
+                <!-- General -->
+                <ScrollViewer x:Name="GeneralPage" Style="{StaticResource SettingsPageScrollStyle}">
+                    <StackPanel x:Name="GeneralStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Startup &amp; Instances" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Window instances"
+                            Description="How files opened from File Explorer launch. Applies to newly opened windows.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <RadioButtons x:Name="InstanceModeRadios" MaxColumns="2" VerticalAlignment="Center">
+                                    <RadioButton Content="Multiple" />
+                                    <RadioButton Content="Single" />
+                                </RadioButtons>
+                                <Button x:Name="InstanceModeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="NewWindowCard"
+                            HorizontalAlignment="Stretch"
+                            Header="New window"
+                            Description="Opens another empty Cero player window.">
+                            <Button Content="Open new window" Click="OpenNewWindow_Click" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Default video player"
+                            Description="Choose which video formats open with Cero in Windows Settings.">
+                            <Button x:Name="SetAsDefaultButton" Content="Open Default apps" Click="SetAsDefault_Click" />
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Window Sizing" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Fit window to video aspect ratio"
+                            Description="Matches the window shape to each video to remove black bars and locks resizing to the video ratio.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="FitWindowToVideoToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="FitWindowToVideoReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <Border
+                            x:Name="FitWindowToVideoNotice"
+                            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                            BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
+                            Padding="12,8"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon
+                                    FontFamily="Segoe Fluent Icons"
+                                    Glyph="&#xE946;"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                    VerticalAlignment="Center" />
+                                <TextBlock
+                                    Text="Launch speed will be slightly slower because video size is probed before showing the window."
+                                    FontSize="12"
+                                    TextWrapping="Wrap"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Remember window position &amp; size"
+                            Description="Restores the last position and size on launch. Reloading always keeps position temporarily.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="RememberWindowPosToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="RememberWindowPosReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Playback -->
+                <ScrollViewer x:Name="PlaybackPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="PlaybackStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Seeking" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Seek step"
+                            Description="How far the seek buttons and arrow keys jump.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="SeekStepCombo" Width="170">
+                                    <ComboBoxItem Content="5 seconds" Tag="5" />
+                                    <ComboBoxItem Content="10 seconds" Tag="10" />
+                                    <ComboBoxItem Content="15 seconds" Tag="15" />
+                                    <ComboBoxItem Content="30 seconds" Tag="30" />
+                                </ComboBox>
+                                <Button x:Name="SeekStepReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Seek indicator"
+                            Description="What appears when you skip forward or back.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="SeekFeedbackCombo" Width="170">
+                                    <ComboBoxItem Content="Toast" Tag="Toast" />
+                                    <ComboBoxItem Content="Show controls" Tag="Controls" />
+                                </ComboBox>
+                                <Button x:Name="SeekFeedbackReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Frame-accurate seeking"
+                            Description="Precise frame targeting when skipping or dragging the seekbar (hr-seek). Off uses faster keyframe seeks.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="HrSeekToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="HrSeekReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Playlist &amp; Resume" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="End of playlist"
+                            Description="Action when the last video finishes. Keep open pauses on the final frame.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="EndOfPlaylistCombo" Width="170">
+                                    <ComboBoxItem Content="Close window" Tag="CloseWindow" />
+                                    <ComboBoxItem Content="Keep open" Tag="KeepOpen" />
+                                    <ComboBoxItem Content="Repeat folder" Tag="RepeatFolder" />
+                                </ComboBox>
+                                <Button x:Name="EndOfPlaylistReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Resume last position"
+                            Description="Pick up files where you stopped last time (up to 500 recent files).">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="ResumeToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="ResumeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Clear resume history"
+                            Description="Forgets all saved playback positions.">
+                            <Button x:Name="ClearResumeButton" Content="Clear" Click="ClearResumeButton_Click" />
+                        </controls:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Video -->
+                <ScrollViewer x:Name="VideoPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="VideoStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Renderer &amp; Quality" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Video renderer"
+                            Description="Takes effect on restart. gpu-next is recommended for modern GPUs, HDR, and blurred video edges.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border x:Name="VideoOutputRestartBadge" Style="{StaticResource RestartBadgeStyle}" Visibility="Collapsed">
+                                    <TextBlock Text="Restart required" Style="{StaticResource RestartBadgeTextStyle}" />
+                                </Border>
+                                <ComboBox x:Name="VideoOutputCombo" Width="170">
+                                    <ComboBoxItem Content="gpu-next" Tag="GpuNext" />
+                                    <ComboBoxItem Content="gpu" Tag="Gpu" />
+                                </ComboBox>
+                                <Button x:Name="VideoOutputReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Quality profile"
+                            Description="Takes effect on restart. Default = balanced, Fast = lower GPU load, High quality = sharper scaling &amp; debanding, Low latency = minimal buffering.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border x:Name="VideoProfileRestartBadge" Style="{StaticResource RestartBadgeStyle}" Visibility="Collapsed">
+                                    <TextBlock Text="Restart required" Style="{StaticResource RestartBadgeTextStyle}" />
+                                </Border>
+                                <ComboBox x:Name="VideoProfileCombo" Width="170">
+                                    <ComboBoxItem Content="Default" Tag="Default" />
+                                    <ComboBoxItem Content="Fast" Tag="Fast" />
+                                    <ComboBoxItem Content="High quality" Tag="HighQuality" />
+                                    <ComboBoxItem Content="Low latency" Tag="LowLatency" />
+                                </ComboBox>
+                                <Button x:Name="VideoProfileReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Hardware decoding"
+                            Description="Use Auto (safe) for normal playback, or Off if a video shows decoding glitches.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="HwDecCombo" Width="170">
+                                    <ComboBoxItem Content="Auto (safe)" Tag="AutoSafe" />
+                                    <ComboBoxItem Content="D3D11VA" Tag="D3D11VA" />
+                                    <ComboBoxItem Content="D3D11VA (copy)" Tag="D3D11VACopy" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="HwDecReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Framing &amp; Background" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            x:Name="BlurVideoEdgesCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Blur video edges"
+                            Description="Fills black letterbox and pillarbox bars with a blurred copy of the video.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="BlurVideoEdgesToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="BlurVideoEdgesReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="EdgeBlurRadiusCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Edge blur radius"
+                            Description="Controls how soft the blurred bars look. Higher values use slightly more GPU.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="EdgeBlurRadiusSlider" Width="170" Minimum="5" Maximum="50" StepFrequency="5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="EdgeBlurRadiusValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="EdgeBlurRadiusReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="HDR" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="HDR passthrough"
+                            Description="Passes HDR color metadata to compatible displays. Works best with gpu-next.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="HdrToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="HdrReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Motion" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Sync to display refresh rate"
+                            Description="Smoothly paces video to match your monitor's refresh rate (display-resample).">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="DisplayResampleToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="DisplayResampleReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="InterpolationCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Motion interpolation"
+                            Description="Blends frames for smoother motion on mismatched refresh rates. Requires display refresh sync.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="InterpolationToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="InterpolationReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Shaders" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            x:Name="ShaderFilesCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Imported shaders"
+                            Description="Stored in Cero's shader folder. Off by default unless toggled below; stack or cycle in the OSD menu (G).">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ComboBox x:Name="ShaderFilesCombo" Width="190" PlaceholderText="No shaders imported" />
+                                <Button
+                                    x:Name="RemoveSelectedShaderButton"
+                                    Content="&#xE711;"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="11"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    IsEnabled="False"
+                                    ToolTipService.ToolTip="Remove selected shader"
+                                    Click="RemoveSelectedShader_Click" />
+                                <Button Content="Browse…" Click="AddShader_Click" />
+                                <Button x:Name="ClearShadersButton" Content="Clear" Click="ClearShaders_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="ShaderDefaultsCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Apply shaders by default"
+                            Description="Choose which imported shaders turn on automatically at the start of every session."
+                            Visibility="Collapsed">
+                            <StackPanel x:Name="ShaderDefaultsPanel" Spacing="4" HorizontalAlignment="Right" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsExpander
+                            HorizontalAlignment="Stretch"
+                            Margin="0,6,0,0"
+                            IsExpanded="False"
+                            Header="Advanced"
+                            Description="Deinterlacing, HDR peak detection, tone-mapping, and frame smoothing filter.">
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard
+                                    HorizontalAlignment="Stretch"
+                                    Header="Deinterlacing"
+                                    Description="Removes horizontal combing lines in older TV and DVD rips.">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <ComboBox x:Name="DeinterlaceCombo" Width="170">
+                                            <ComboBoxItem Content="Auto" Tag="Auto" />
+                                            <ComboBoxItem Content="On" Tag="On" />
+                                            <ComboBoxItem Content="Off" Tag="Off" />
+                                        </ComboBox>
+                                        <Button x:Name="DeinterlaceReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+
+                                <controls:SettingsCard
+                                    HorizontalAlignment="Stretch"
+                                    Header="Dynamic HDR peak detection"
+                                    Description="Auto measures brightness per scene for better HDR mapping; Off uses static metadata.">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <ToggleSwitch x:Name="HdrComputePeakToggle" OnContent="Auto" OffContent="Off" MinWidth="0" />
+                                        <Button x:Name="HdrComputePeakReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+
+                                <controls:SettingsCard
+                                    HorizontalAlignment="Stretch"
+                                    Header="SDR tone-mapping"
+                                    Description="Algorithm used when converting HDR video for SDR displays.">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <ComboBox x:Name="ToneMappingCombo" Width="170">
+                                            <ComboBoxItem Content="spline" Tag="Spline" />
+                                            <ComboBoxItem Content="bt.2446a" Tag="Bt2446a" />
+                                            <ComboBoxItem Content="reinhard" Tag="Reinhard" />
+                                            <ComboBoxItem Content="clip" Tag="Clip" />
+                                            <ComboBoxItem Content="auto" Tag="Auto" />
+                                        </ComboBox>
+                                        <Button x:Name="ToneMappingReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+
+                                <controls:SettingsCard
+                                    x:Name="InterpolationFilterCard"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Smoothing filter"
+                                    Description="Temporal filter (tscale) used when blending frames. Oversample reduces judder without heavy smoothing.">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <ComboBox x:Name="InterpolationFilterCombo" Width="170">
+                                            <ComboBoxItem Content="oversample" Tag="Oversample" />
+                                            <ComboBoxItem Content="mitchell" Tag="Mitchell" />
+                                            <ComboBoxItem Content="linear" Tag="Linear" />
+                                            <ComboBoxItem Content="catmull_rom" Tag="CatmullRom" />
+                                            <ComboBoxItem Content="robidoux" Tag="Robidoux" />
+                                            <ComboBoxItem Content="gaussian" Tag="Gaussian" />
+                                        </ComboBox>
+                                        <Button x:Name="InterpolationFilterReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Audio -->
+                <ScrollViewer x:Name="AudioPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="AudioStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Output &amp; Tracks" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Audio output device"
+                            Description="Choose where audio plays. System default follows Windows.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="AudioDeviceCombo" Width="220" />
+                                <Button x:Name="AudioDeviceReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Preferred audio languages"
+                            Description="Comma-separated ISO codes (e.g. jpn, eng). Blank or no match plays the file's default track.">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon
+                                    x:Name="AudioLangStatusGlyph"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="13"
+                                    Width="18"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed" />
+                                <TextBox x:Name="AudioLangBox" Width="170" PlaceholderText="e.g. jpn, eng" VerticalAlignment="Center" />
+                                <Button x:Name="AudioLangApplyButton" Style="{StaticResource SettingsApplyButtonStyle}" IsEnabled="False" />
+                                <Button x:Name="AudioLangReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Volume" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Default volume"
+                            Description="Volume level used when Cero starts.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="DefaultVolumeSlider" Width="170" Minimum="0" Maximum="130" StepFrequency="1" VerticalAlignment="Center" />
+                                <TextBlock x:Name="DefaultVolumeValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="DefaultVolumeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Maximum volume"
+                            Description="Go above 100% to boost quiet files (up to 150%). Loud audio may distort.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="MaxVolumeSlider" Width="170" Minimum="100" Maximum="150" StepFrequency="5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MaxVolumeValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="MaxVolumeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Volume step size"
+                            Description="Percent changed per volume-up / volume-down shortcut or wheel tick.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="VolumeStepCombo" Width="170">
+                                    <ComboBoxItem Content="1%" Tag="1" />
+                                    <ComboBoxItem Content="2%" Tag="2" />
+                                    <ComboBoxItem Content="5%" Tag="5" />
+                                    <ComboBoxItem Content="10%" Tag="10" />
+                                </ComboBox>
+                                <Button x:Name="VolumeStepReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Processing &amp; Timing" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Normalize volume"
+                            Description="Smoothly boosts quiet dialogue and tames loud peaks in real time.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="NormalizeVolumeToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="NormalizeVolumeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Audio pitch correction"
+                            Description="Keeps voices sounding natural when changing playback speed.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="AudioPitchToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="AudioPitchReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Audio delay step"
+                            Description="Milliseconds shifted per audio delay shortcut press.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="AudioDelayStepCombo" Width="170">
+                                    <ComboBoxItem Content="10 ms" Tag="10" />
+                                    <ComboBoxItem Content="25 ms" Tag="25" />
+                                    <ComboBoxItem Content="50 ms" Tag="50" />
+                                    <ComboBoxItem Content="100 ms" Tag="100" />
+                                    <ComboBoxItem Content="250 ms" Tag="250" />
+                                    <ComboBoxItem Content="500 ms" Tag="500" />
+                                </ComboBox>
+                                <Button x:Name="AudioDelayStepReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Subtitles -->
+                <ScrollViewer x:Name="SubtitlesPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="SubtitlesStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Selection &amp; Timing" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Subtitles on by default"
+                            Description="Turn subtitles on automatically when a file opens.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="SubsOnToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="SubsOnReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="SubLangExceptionsCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Audio language exceptions"
+                            Description="Comma-separated ISO codes (e.g. jpn, kor or eng) that flip the default subtitle setting.">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon
+                                    x:Name="SubLangStatusGlyph"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="13"
+                                    Width="18"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed" />
+                                <TextBox
+                                    x:Name="SubLangExceptionsBox"
+                                    Width="170"
+                                    PlaceholderText="e.g. jpn, kor"
+                                    VerticalAlignment="Center" />
+                                <Button x:Name="SubLangApplyButton" Style="{StaticResource SettingsApplyButtonStyle}" IsEnabled="False" />
+                                <Button x:Name="SubLangExceptionsReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="UpdateSubsOnAudioChangeCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Update subtitles on audio switch"
+                            Description="Re-applies the audio language exception rule when switching audio tracks mid-video."
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="UpdateSubsOnAudioChangeToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="UpdateSubsOnAudioChangeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Subtitle delay step"
+                            Description="Milliseconds shifted per subtitle delay shortcut press.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="SubDelayStepCombo" Width="170">
+                                    <ComboBoxItem Content="10 ms" Tag="10" />
+                                    <ComboBoxItem Content="25 ms" Tag="25" />
+                                    <ComboBoxItem Content="50 ms" Tag="50" />
+                                    <ComboBoxItem Content="100 ms" Tag="100" />
+                                    <ComboBoxItem Content="250 ms" Tag="250" />
+                                    <ComboBoxItem Content="500 ms" Tag="500" />
+                                </ComboBox>
+                                <Button x:Name="SubDelayStepReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Appearance" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Font family"
+                            Description="Applies to plain subtitles (SRT/VTT). Restart the player after adding or removing custom fonts.">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border x:Name="SubFontRestartBadge" Style="{StaticResource RestartBadgeStyle}" Visibility="Collapsed">
+                                    <TextBlock Text="Restart required" Style="{StaticResource RestartBadgeTextStyle}" />
+                                </Border>
+                                <ComboBox x:Name="SubFontCombo" Width="170">
+                                    <ComboBoxItem Content="Segoe UI" />
+                                    <ComboBoxItem Content="Arial" />
+                                    <ComboBoxItem Content="Calibri" />
+                                    <ComboBoxItem Content="Consolas" />
+                                </ComboBox>
+                                <Button
+                                    x:Name="RemoveSubFontButton"
+                                    Content="&#xE711;"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="11"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    IsEnabled="False"
+                                    ToolTipService.ToolTip="Remove imported custom font"
+                                    Click="RemoveSubFont_Click" />
+                                <Button Content="Browse…" ToolTipService.ToolTip="Import a custom font file into Cero" Click="BrowseSubFont_Click" />
+                                <Button x:Name="SubFontReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock x:Name="SubFontStatusText" Style="{StaticResource HintTextStyle}" Visibility="Collapsed" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Color"
+                            Description="Pick a preset or choose any custom color and opacity.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button x:Name="SubColorButton" MinWidth="170" HorizontalContentAlignment="Left" Padding="10,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Border
+                                            x:Name="SubColorSwatch"
+                                            Width="18"
+                                            Height="18"
+                                            CornerRadius="4"
+                                            BorderThickness="1"
+                                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        <TextBlock x:Name="SubColorLabel" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <Flyout x:Name="SubColorFlyout" Placement="BottomEdgeAlignedRight">
+                                            <StackPanel Spacing="10">
+                                                <TextBlock Text="Presets" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button Tag="#FFFFFFFF" ToolTipService.ToolTip="White (#FFFFFFFF)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                                        <Border Width="26" Height="22" CornerRadius="4" Background="#FFFFFFFF" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                                    </Button>
+                                                    <Button Tag="#FFFFE066" ToolTipService.ToolTip="Warm yellow (#FFFFE066)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                                        <Border Width="26" Height="22" CornerRadius="4" Background="#FFFFE066" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                                    </Button>
+                                                    <Button Tag="#FF80E5FF" ToolTipService.ToolTip="Soft cyan (#FF80E5FF)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                                        <Border Width="26" Height="22" CornerRadius="4" Background="#FF80E5FF" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                                    </Button>
+                                                    <Button Tag="#FFCCCCCC" ToolTipService.ToolTip="Light gray (#FFCCCCCC)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                                        <Border Width="26" Height="22" CornerRadius="4" Background="#FFCCCCCC" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                                    </Button>
+                                                </StackPanel>
+                                                <ColorPicker
+                                                    x:Name="SubColorPicker"
+                                                    IsAlphaEnabled="True"
+                                                    IsAlphaTextInputVisible="True"
+                                                    IsHexInputVisible="True"
+                                                    IsColorChannelTextInputVisible="True"
+                                                    IsMoreButtonVisible="False"
+                                                    ColorChanged="SubColorPicker_ColorChanged" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button x:Name="SubColorReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Font size">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="SubSizeSlider" Width="170" Minimum="20" Maximum="80" StepFrequency="1" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SubSizeValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="SubSizeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Border size">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="SubBorderSlider" Width="170" Minimum="0" Maximum="6" StepFrequency="0.5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SubBorderValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="SubBorderReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Blur"
+                            Description="Applies Gaussian blur to the subtitle border (or text when border is 0).">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="SubBlurSlider" Width="170" Minimum="0" Maximum="10" StepFrequency="0.5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SubBlurValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="SubBlurReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Shadow offset"
+                            Description="Distance of the drop shadow behind subtitle text.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="SubShadowSlider" Width="170" Minimum="0" Maximum="6" StepFrequency="0.5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SubShadowValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="SubShadowReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Vertical position"
+                            Description="Move subtitles between the bottom and top of the video.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <StackPanel Width="228" Spacing="2" VerticalAlignment="Center">
+                                    <Slider
+                                        x:Name="SubPosSlider"
+                                        Width="228"
+                                        Minimum="0"
+                                        Maximum="100"
+                                        StepFrequency="1"
+                                        IsThumbToolTipEnabled="False" />
+                                    <Grid>
+                                        <TextBlock
+                                            Text="Bottom"
+                                            FontSize="11"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            HorizontalAlignment="Left" />
+                                        <TextBlock
+                                            Text="Top"
+                                            FontSize="11"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            HorizontalAlignment="Right" />
+                                    </Grid>
+                                </StackPanel>
+                                <Button x:Name="SubPosReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Interface -->
+                <ScrollViewer x:Name="UiPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="UiStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="OSD Style" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="OSD style"
+                            Description="Switch between edge gradients, solid edge-to-edge panels, or floating rounded pills.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="OsdLayoutCombo" Width="170">
+                                    <ComboBoxItem Content="Edge gradient" Tag="EdgeGradient" />
+                                    <ComboBoxItem Content="Solid panel" Tag="SolidPanel" />
+                                    <ComboBoxItem Content="Floating pill" Tag="FloatingPill" />
+                                </ComboBox>
+                                <Button x:Name="OsdLayoutReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="EdgeGradientOpacityCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Gradient darkness"
+                            Description="How dark the top and bottom edge gradients get (40%–90%).">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="EdgeGradientOpacitySlider" Width="170" Minimum="40" Maximum="90" StepFrequency="5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="EdgeGradientOpacityValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="EdgeGradientOpacityReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="PanelSurfaceOpacityCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Panel opacity"
+                            Description="Background opacity of Solid panel and Floating pill bars (50%–92%).">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="PanelSurfaceOpacitySlider" Width="170" Minimum="50" Maximum="92" StepFrequency="2" VerticalAlignment="Center" />
+                                <TextBlock x:Name="PanelSurfaceOpacityValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="PanelSurfaceOpacityReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="FloatingPillLengthCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Floating pill length"
+                            Description="Width of the floating control bar relative to the window (50%–100%).">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="FloatingPillLengthSlider" Width="170" Minimum="50" Maximum="100" StepFrequency="5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="FloatingPillLengthValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="FloatingPillLengthReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Icon style"
+                            Description="Choose Fluent outlined or solid icons for player controls, toasts, and the stats overlay.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="IconStyleCombo" Width="170">
+                                    <ComboBoxItem Content="Outlined" Tag="Outlined" />
+                                    <ComboBoxItem Content="Solid" Tag="Solid" />
+                                </ComboBox>
+                                <Button x:Name="IconStyleReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Show chapter below title"
+                            Description="Display the current chapter name underneath the OSD title.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="ShowChapterToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="ShowChapterReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Controls &amp; Visibility" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Keep controls on pause"
+                            Description="Keep the bottom controls visible while playback is paused.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ToggleSwitch x:Name="KeepOsdOnPauseToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <Button x:Name="KeepOsdOnPauseReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Controls hide delay"
+                            Description="Seconds of inactivity before the OSD and top bar auto-hide.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="OsdDelaySlider" Width="170" Minimum="1" Maximum="8" StepFrequency="0.5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="OsdDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="OsdDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <Border Style="{StaticResource ChipGroupCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="Visible OSD buttons" Style="{StaticResource ChipGroupHeaderStyle}" />
+                                        <TextBlock Text="Play / Pause, Previous, Next, and Settings are always visible." Style="{StaticResource HintTextStyle}" />
+                                    </StackPanel>
+                                    <Button x:Name="OsdButtonsReset" Grid.Column="1" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                                </Grid>
+
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipSeek" Content="Seek" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipVolume" Content="Volume" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipAudio" Content="Audio" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipAudioDevice" Content="Audio device" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipSub" Content="Subtitles" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipChapter" Content="Chapters" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipPlaylist" Content="Playlist" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipSpeed" Content="Speed" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipScreenshot" Content="Screenshot" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipShaders" Content="Shaders" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipStats" Content="Stats" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipAlwaysOnTop" Content="Always on top" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Overlays &amp; Cursor" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            x:Name="CursorDelayCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Cursor hide delay"
+                            Description="Seconds of stillness before the cursor hides during playback.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="CursorDelaySlider" Width="170" Minimum="0.5" Maximum="8" StepFrequency="0.5" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CursorDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="CursorDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Toast hide delay"
+                            Description="How long toast notifications stay visible before fading out.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="ToastDelaySlider" Width="170" Minimum="0.5" Maximum="5" StepFrequency="0.1" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ToastDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="ToastDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Stats overlay mode (I)"
+                            Description="Toggle keeps the stats overlay open until pressed again; Auto-hide closes it automatically.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <RadioButtons x:Name="StatsModeRadios" MaxColumns="2" VerticalAlignment="Center">
+                                    <RadioButton Content="Toggle" />
+                                    <RadioButton Content="Auto-hide" />
+                                </RadioButtons>
+                                <Button x:Name="StatsModeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Name="StatsDelayCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Stats hide delay"
+                            Description="Seconds before the stats overlay auto-hides.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="StatsDelaySlider" Width="170" Minimum="3" Maximum="30" StepFrequency="1" VerticalAlignment="Center" />
+                                <TextBlock x:Name="StatsDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="StatsDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Input -->
+                <ScrollViewer x:Name="InputPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="InputStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Scroll &amp; Touchpad" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Vertical scroll"
+                            Description="Action when scrolling the mouse wheel or swiping vertically on a touchpad.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="MouseWheelCombo" Width="170">
+                                    <ComboBoxItem Content="Volume" Tag="Volume" />
+                                    <ComboBoxItem Content="Seek" Tag="Seek" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="MouseWheelReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Shift + scroll"
+                            Description="Action when scrolling vertically while holding Shift.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="ShiftWheelCombo" Width="170">
+                                    <ComboBoxItem Content="Seek" Tag="Seek" />
+                                    <ComboBoxItem Content="Volume" Tag="Volume" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="ShiftWheelReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Horizontal scroll"
+                            Description="Action for two-finger horizontal touchpad swipe or tilting the mouse wheel.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="HorizontalWheelCombo" Width="170">
+                                    <ComboBoxItem Content="Seek" Tag="Seek" />
+                                    <ComboBoxItem Content="Volume" Tag="Volume" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="HorizontalWheelReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Gesture sensitivity"
+                            Description="How quickly scrolling and Precision Touchpad swipes change volume or seek. Higher is faster.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Slider x:Name="GestureSensitivitySlider" Width="170" Minimum="50" Maximum="200" StepFrequency="10" VerticalAlignment="Center" />
+                                <TextBlock x:Name="GestureSensitivityValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                <Button x:Name="GestureSensitivityReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Clicks &amp; Context Menu" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Middle click"
+                            Description="Action when clicking the scroll wheel on the video.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="MiddleClickCombo" Width="170">
+                                    <ComboBoxItem Content="Play / Pause" Tag="PlayPause" />
+                                    <ComboBoxItem Content="Fullscreen" Tag="Fullscreen" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="MiddleClickReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Double click"
+                            Description="Action when double-clicking the video.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="DoubleClickCombo" Width="170">
+                                    <ComboBoxItem Content="Fullscreen" Tag="Fullscreen" />
+                                    <ComboBoxItem Content="Play / Pause" Tag="PlayPause" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="DoubleClickReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Right click"
+                            Description="Action when right-clicking the video.">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ComboBox x:Name="RightClickCombo" Width="170">
+                                    <ComboBoxItem Content="Context menu" Tag="ContextMenu" />
+                                    <ComboBoxItem Content="Play / Pause" Tag="PlayPause" />
+                                    <ComboBoxItem Content="Fullscreen" Tag="Fullscreen" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                                <Button x:Name="RightClickReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <Border x:Name="RightClickMenuCard" Style="{StaticResource ChipGroupCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="Menu items" Style="{StaticResource ChipGroupHeaderStyle}" />
+                                        <TextBlock Text="Choose which items appear when right-clicking the video. Settings is always shown." Style="{StaticResource HintTextStyle}" />
+                                    </StackPanel>
+                                    <Button x:Name="CtxMenuReset" Grid.Column="1" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                                </Grid>
+
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipCtxPlayPause" Content="Play / Pause" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxSeek" Content="Seek" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxPlaylist" Content="Playlist" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxAudio" Content="Audio" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxAudioDevice" Content="Audio device" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipCtxSubtitles" Content="Subtitles" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxChapters" Content="Chapters" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxShaders" Content="Shaders" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxSpeed" Content="Speed" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxScreenshot" Content="Screenshot" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipCtxInfo" Content="Stats" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxAlwaysOnTop" Content="Always on top" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxShortcuts" Content="Shortcuts" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxClose" Content="Close" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Shortcuts -->
+                <ScrollViewer x:Name="ShortcutsPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel Style="{StaticResource SettingsPageStackStyle}" Spacing="10">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock
+                                    Text="Click any keycap to rebind, swap conflicts, or clear. Create custom cards to organize actions or add mpv commands."
+                                    Style="{StaticResource HintTextStyle}" />
+                                <TextBlock x:Name="ShortcutStatusText" Style="{StaticResource HintTextStyle}" Visibility="Collapsed" />
+                            </StackPanel>
+
+                            <Button
+                                x:Name="CommandRefButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                ToolTipService.ToolTip="View allowed and blocked mpv commands"
+                                Click="CommandRef_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE946;" FontSize="12" />
+                                    <TextBlock Text="Commands" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="NewShortcutCardButton"
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Click="NewShortcutCard_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE710;" FontSize="12" />
+                                    <TextBlock Text="New card" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="ResetShortcutsButton"
+                                Grid.Column="3"
+                                VerticalAlignment="Center"
+                                ToolTipService.ToolTip="Reset built-in shortcuts to defaults (keeps custom cards)"
+                                Click="ResetShortcuts_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE7A7;" FontSize="12" />
+                                    <TextBlock Text="Reset defaults" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Grid x:Name="ShortcutsGrid" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="ShortcutsLeftColumn" Grid.Column="0" Spacing="12" />
+                            <StackPanel x:Name="ShortcutsRightColumn" Grid.Column="1" Spacing="12" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- About & Data -->
+                <ScrollViewer x:Name="AboutPage" Style="{StaticResource SettingsPageScrollStyle}" Visibility="Collapsed">
+                    <StackPanel x:Name="AboutStack" Style="{StaticResource SettingsPageStackStyle}">
+                        <TextBlock Text="Backup &amp; Reset" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Full backup"
+                            Description="Export or import settings, shortcuts, imported shaders, and fonts (.backup).">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Export" Click="ExportSettings_Click" />
+                                <Button Content="Import" Click="ImportSettings_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <TextBlock x:Name="BackupStatusText" Style="{StaticResource HintTextStyle}" Visibility="Collapsed" />
+
+                        <controls:SettingsCard
+                            HorizontalAlignment="Stretch"
+                            Header="Reset all settings"
+                            Description="Restores default preferences, shortcuts, and custom cards. Imported font and shader files stay on disk.">
+                            <Button Content="Reset all…" Click="ResetAllSettings_Click" />
+                        </controls:SettingsCard>
+
+                        <TextBlock Text="Diagnostics &amp; Version" Style="{StaticResource SectionHeadingStyle}" />
+
+                        <controls:SettingsCard
+                            x:Name="AboutVersionCard"
+                            HorizontalAlignment="Stretch"
+                            Header="Cero"
+                            Description="Loading version…">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Open data folder" Click="OpenDataFolder_Click" />
+                                <Button Content="Open log folder" Click="OpenLogFolder_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

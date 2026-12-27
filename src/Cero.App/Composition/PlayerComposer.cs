@@ -1,0 +1,285 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Cero.App.Controllers;
+using Cero.App.Controls;
+using Cero.App.Engine;
+using Cero.App.State;
+using Cero.App.Windows;
+using Cero.Core.Persistence;
+using Cero.Core.Preferences;
+using Cero.Platform;
+
+namespace Cero.App.Composition;
+
+/// <summary>Composes the player object graph and disposes every resource in strict reverse order.</summary>
+public sealed class PlayerComposer : IDisposable
+{
+    private readonly List<IDisposable> _disposables = [];
+    private bool _disposed;
+
+    public IMediaEngine Engine { get; }
+    public PlayerSession Session { get; }
+    public WindowChromeController Chrome { get; }
+    public DisplayServices DisplayServices { get; }
+    public SystemMediaControls SystemMedia { get; }
+    public ToastController Toast { get; }
+    public OsdController Osd { get; }
+    public TopBarController TopBar { get; }
+    public CursorController Cursor { get; }
+    public TransportController Transport { get; }
+    public TimelineController Timeline { get; }
+    public VolumeController Volume { get; }
+    public TrackController Tracks { get; }
+    public PlaylistController Playlist { get; }
+    public ShaderController Shaders { get; }
+    public DropController Drop { get; }
+    public TouchpadGestureController TouchpadGestures { get; }
+    public KeyboardController Keyboard { get; }
+    public SystemMediaCoordinator MediaCoordinator { get; }
+    public TaskbarThumbnailController TaskbarThumbnails { get; }
+    public SettingsCoordinator Settings { get; }
+
+    public PlayerComposer(
+        MainWindow window,
+        DispatcherQueue dispatcher,
+        PreferencesStore preferencesStore,
+        ResumeStore resumeStore,
+        Border toastPill,
+        ContentControl toastIconHost,
+        TextBlock toastTextBlock,
+        FrameworkElement rootContainer,
+        CursorHostGrid videoCursorHost,
+        Grid topBarRegion,
+        Border topBarSurface,
+        Grid topBarDragArea,
+        Border topBarCaptionPill,
+        Button minimizeButton,
+        Button maximizeRestoreButton,
+        Button closeButton,
+        Border osdBar,
+        UIElement osdTitleRow,
+        UIElement osdTimelineRow,
+        UIElement osdLeftGroup,
+        UIElement osdCenterGroup,
+        UIElement osdRightOptionalGroup,
+        Grid osdTitleContainer,
+        TextBlock osdTitleText,
+        TranslateTransform osdTitleTransform,
+        TextBlock osdChapterText,
+        Slider timelineSlider,
+        TextBlock elapsedText,
+        TextBlock durationText,
+        Border seekPreviewCard,
+        TranslateTransform seekPreviewTransform,
+        TextBlock seekPreviewTimeText,
+        Button audioTrackButton,
+        Button subtitleTrackButton,
+        Button chapterButton,
+        Button previousTrackButton,
+        Button nextTrackButton,
+        ContentControl playPauseIconHost,
+        Slider volumeSlider,
+        ContentControl volumeIconHost,
+        StatsOverlay statsOverlay,
+        Action<string> onFileOpened,
+        Action onResetToEmptyState,
+        Action<Preferences> applyOsdButtonVisibility,
+        Action<IconStyleMode> applyIconStyle,
+        Action togglePlaylist,
+        Action onShadersChanged,
+        Action toggleAlwaysOnTop,
+        Action toggleShortcutsOverlay,
+        Func<bool> closeShortcutsOverlayIfOpen,
+        Func<bool> isShortcutsOverlayOpen,
+        Action openSettings,
+        Action restoreFocus)
+    {
+        // Ordered from longest-lived to shortest-lived; Dispose() tears down in reverse order.
+        DisplayServices = Track(new DisplayServices());
+        Engine = Track(new MpvEngine());
+        Session = new PlayerSession();
+        Chrome = Track(new WindowChromeController(window));
+        SystemMedia = Track(new SystemMediaControls(Chrome.Hwnd));
+
+        Track(statsOverlay);
+        statsOverlay.Configure(
+            Engine.GetStatsSnapshot,
+            () => Session.IsPaused,
+            () => preferencesStore.Current.HwDecode);
+        statsOverlay.AttachBounds(rootContainer, osdBar);
+
+        Toast = Track(new ToastController(toastPill, toastIconHost, toastTextBlock));
+        Osd = Track(new OsdController(
+            osdBar,
+            rootContainer,
+            osdTitleRow,
+            osdTimelineRow,
+            osdLeftGroup,
+            osdCenterGroup,
+            osdRightOptionalGroup,
+            osdTitleContainer,
+            osdTitleText,
+            osdTitleTransform,
+            osdChapterText,
+            Session,
+            Engine,
+            preferencesStore));
+        TopBar = Track(new TopBarController(
+            topBarRegion,
+            topBarSurface,
+            topBarDragArea,
+            topBarCaptionPill,
+            minimizeButton,
+            maximizeRestoreButton,
+            closeButton,
+            Session));
+        Cursor = Track(new CursorController(
+            videoCursorHost,
+            Session,
+            () => Osd.IsHeldOpen || Osd.IsContextMenuOpen || TopBar.IsPointerNearTop || isShortcutsOverlayOpen()));
+
+        Transport = Track(new TransportController(
+            Engine,
+            Session,
+            preferencesStore,
+            DisplayServices,
+            dispatcher,
+            playPauseIconHost,
+            previousTrackButton,
+            nextTrackButton,
+            Toast,
+            Osd,
+            Cursor));
+
+        Timeline = Track(new TimelineController(
+            Engine,
+            Session,
+            preferencesStore,
+            dispatcher,
+            rootContainer,
+            timelineSlider,
+            elapsedText,
+            durationText,
+            seekPreviewCard,
+            seekPreviewTransform,
+            seekPreviewTimeText,
+            Osd,
+            restoreFocus));
+
+        Volume = Track(new VolumeController(
+            Engine,
+            Session,
+            preferencesStore,
+            dispatcher,
+            volumeSlider,
+            volumeIconHost,
+            Toast));
+
+        Tracks = Track(new TrackController(
+            Engine,
+            Session,
+            preferencesStore,
+            dispatcher,
+            audioTrackButton,
+            subtitleTrackButton,
+            chapterButton,
+            Toast,
+            () => statsOverlay.Refresh()));
+
+        Playlist = Track(new PlaylistController(
+            Engine,
+            Session,
+            resumeStore,
+            preferencesStore,
+            dispatcher,
+            Toast,
+            onCloseWindowRequested: window.Close,
+            onFileOpened: onFileOpened,
+            onResetToEmptyState: onResetToEmptyState));
+
+        Drop = new DropController(Engine, Playlist, Toast);
+
+        Shaders = new ShaderController(Engine, Session, preferencesStore, Toast, onShadersChanged);
+
+        TouchpadGestures = Track(new TouchpadGestureController(
+            Chrome,
+            preferencesStore,
+            Transport,
+            Volume));
+
+        Keyboard = new KeyboardController(
+            Engine,
+            Session,
+            Chrome,
+            Transport,
+            Volume,
+            Tracks,
+            Playlist,
+            statsOverlay,
+            Toast,
+            togglePlaylist,
+            Shaders.Cycle,
+            toggleAlwaysOnTop,
+            toggleShortcutsOverlay,
+            closeShortcutsOverlayIfOpen,
+            openSettings,
+            closeWindow: window.Close);
+
+        MediaCoordinator = Track(new SystemMediaCoordinator(
+            SystemMedia,
+            Session,
+            Transport,
+            Playlist,
+            dispatcher));
+
+        TaskbarThumbnails = Track(new TaskbarThumbnailController(
+            Chrome,
+            Session,
+            Transport,
+            Playlist));
+
+        Settings = Track(new SettingsCoordinator(
+            preferencesStore,
+            Engine,
+            Chrome,
+            Osd,
+            TopBar,
+            Cursor,
+            statsOverlay,
+            Toast,
+            Transport,
+            Volume,
+            Tracks,
+            Playlist,
+            Keyboard,
+            applyOsdButtonVisibility,
+            applyIconStyle,
+            dispatcher));
+    }
+
+    private T Track<T>(T disposable) where T : IDisposable
+    {
+        _disposables.Add(disposable);
+        return disposable;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+
+        // Flush resume position before disposing engine/stores.
+        Playlist.SaveCurrentResumePosition();
+
+        // Dispose in reverse order: coordinators/controllers -> Chrome -> Engine -> SystemMedia -> DisplayServices.
+        for (int i = _disposables.Count - 1; i >= 0; i--)
+            _disposables[i].Dispose();
+
+        _disposables.Clear();
+    }
+}
+

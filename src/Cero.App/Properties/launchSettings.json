@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Cero (Unpackaged)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "_NO_DEBUG_HEAP": "1"
+      }
+    }
+  }
+}
+

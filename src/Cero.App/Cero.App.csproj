@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>Cero.App</RootNamespace>
+    <AssemblyName>Cero</AssemblyName>
+    <UseWinUI>true</UseWinUI>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('..\..\assets\Cero.ico')">..\..\assets\Cero.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+    <EnableMsixTooling>true</EnableMsixTooling>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+    <Content Include="..\..\assets\Cero.ico" Link="Assets\Cero.ico" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\Cero.ico')" />
+    <Content Include="..\..\assets\taskbar\*.ico" Link="Assets\Taskbar\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\installer\assets\logo-256.png" Link="Assets\logo-256.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\installer\assets\logo-256.png')" />
+    <Content Include="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('libmpv-2.dll')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cero.Core\Cero.Core.csproj" />
+    <ProjectReference Include="..\Cero.Native\Cero.Native.csproj" />
+    <ProjectReference Include="..\Cero.Platform\Cero.Platform.csproj" />
+  </ItemGroup>
+</Project>
+

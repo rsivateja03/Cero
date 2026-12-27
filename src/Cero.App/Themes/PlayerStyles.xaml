@@ -1,0 +1,403 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Theme Tokens (Single Source of Truth)
+        To customize or add a theme, edit the semantic keys inside ThemeDictionaries below.
+        All player chrome, overlays, buttons, caption controls, and scrims reference these keys.
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <!-- Core Surfaces & Scrims -->
+            <Color x:Key="PlayerScrimBaseColor">#000000</Color>
+            <SolidColorBrush x:Key="PlayerCanvasBrush" Color="#FF000000" />
+            <!-- Follows Windows system accent color automatically (matches sliders/buttons) -->
+            <SolidColorBrush x:Key="PlayerAccentBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+
+            <!-- Empty-State Prompt -->
+            <SolidColorBrush x:Key="PlayerPromptIconBrush" Color="#66FFFFFF" />
+            <SolidColorBrush x:Key="PlayerPromptTextBrush" Color="#88FFFFFF" />
+
+            <!-- OSD Typography -->
+            <SolidColorBrush x:Key="PlayerTitleBrush" Color="#EEFFFFFF" />
+            <SolidColorBrush x:Key="PlayerChapterBrush" Color="#AAFFFFFF" />
+            <SolidColorBrush x:Key="PlayerElapsedBrush" Color="#DDFFFFFF" />
+            <SolidColorBrush x:Key="PlayerDurationBrush" Color="#99FFFFFF" />
+
+            <!-- OSD & Top-Bar Icon Tints -->
+            <SolidColorBrush x:Key="PlayerIconBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerIconSubtleBrush" Color="#AAFFFFFF" />
+            <Color x:Key="PlayerIconDisabledColor">#55FFFFFF</Color>
+            <SolidColorBrush x:Key="PlayerIconDisabledBrush" Color="{StaticResource PlayerIconDisabledColor}" />
+            <SolidColorBrush x:Key="PlayerCaptionForegroundBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerCaptionInactiveForegroundBrush" Color="#80FFFFFF" />
+            <SolidColorBrush x:Key="PlayerCloseAccentBrush" Color="#FFFF6B63" />
+
+            <!-- Unified Windows 11 Dark Overlay Surface (shared by Toast, Badges, StatsOverlay, Floating OSD) -->
+            <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerFlyoutHoverBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="PlayerFlyoutPressedBrush" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="PlayerSurfaceBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerSectionCardBrush" Color="#14FFFFFF" />
+
+            <!-- Toast & Badge Pills -->
+            <SolidColorBrush x:Key="PlayerToastBackgroundBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerToastBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerToastTextBrush" Color="#FFFFFFFF" />
+
+            <!-- Stats Overlay Card -->
+            <SolidColorBrush x:Key="PlayerStatsBackgroundBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerStatsBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsHeadingBrush" Color="#CCFFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsLabelBrush" Color="#99FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsValueBrush" Color="#FFFFFFFF" />
+
+            <!-- Hardware Decode Status Pills -->
+            <SolidColorBrush x:Key="PlayerHwActiveBgBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.22" />
+            <SolidColorBrush x:Key="PlayerHwActiveFgBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="PlayerHwFallbackBgBrush" Color="#28F59E0B" />
+            <SolidColorBrush x:Key="PlayerHwFallbackFgBrush" Color="#FFFCD34D" />
+            <SolidColorBrush x:Key="PlayerHwOffBgBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="PlayerHwOffFgBrush" Color="#CCFFFFFF" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+            <Color x:Key="PlayerScrimBaseColor">#000000</Color>
+            <SolidColorBrush x:Key="PlayerCanvasBrush" Color="#FF000000" />
+            <SolidColorBrush x:Key="PlayerAccentBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+
+            <SolidColorBrush x:Key="PlayerPromptIconBrush" Color="#66FFFFFF" />
+            <SolidColorBrush x:Key="PlayerPromptTextBrush" Color="#88FFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerTitleBrush" Color="#EEFFFFFF" />
+            <SolidColorBrush x:Key="PlayerChapterBrush" Color="#AAFFFFFF" />
+            <SolidColorBrush x:Key="PlayerElapsedBrush" Color="#DDFFFFFF" />
+            <SolidColorBrush x:Key="PlayerDurationBrush" Color="#99FFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerIconBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerIconSubtleBrush" Color="#AAFFFFFF" />
+            <Color x:Key="PlayerIconDisabledColor">#55FFFFFF</Color>
+            <SolidColorBrush x:Key="PlayerIconDisabledBrush" Color="{StaticResource PlayerIconDisabledColor}" />
+            <SolidColorBrush x:Key="PlayerCaptionForegroundBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerCaptionInactiveForegroundBrush" Color="#80FFFFFF" />
+            <SolidColorBrush x:Key="PlayerCloseAccentBrush" Color="#FFFF6B63" />
+
+            <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerFlyoutHoverBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="PlayerFlyoutPressedBrush" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="PlayerSurfaceBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerSectionCardBrush" Color="#14FFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerToastBackgroundBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerToastBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerToastTextBrush" Color="#FFFFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerStatsBackgroundBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerStatsBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsHeadingBrush" Color="#CCFFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsLabelBrush" Color="#99FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsValueBrush" Color="#FFFFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerHwActiveBgBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.22" />
+            <SolidColorBrush x:Key="PlayerHwActiveFgBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="PlayerHwFallbackBgBrush" Color="#28F59E0B" />
+            <SolidColorBrush x:Key="PlayerHwFallbackFgBrush" Color="#FFFCD34D" />
+            <SolidColorBrush x:Key="PlayerHwOffBgBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="PlayerHwOffFgBrush" Color="#CCFFFFFF" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Light">
+            <!-- Video surface stays dark even in Light theme for proper contrast; tweak if creating custom skins. -->
+            <Color x:Key="PlayerScrimBaseColor">#000000</Color>
+            <SolidColorBrush x:Key="PlayerCanvasBrush" Color="#FF0D0D0D" />
+            <SolidColorBrush x:Key="PlayerAccentBrush" Color="{ThemeResource SystemAccentColorDark1}" />
+
+            <SolidColorBrush x:Key="PlayerPromptIconBrush" Color="#77FFFFFF" />
+            <SolidColorBrush x:Key="PlayerPromptTextBrush" Color="#99FFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerTitleBrush" Color="#F2FFFFFF" />
+            <SolidColorBrush x:Key="PlayerChapterBrush" Color="#BBFFFFFF" />
+            <SolidColorBrush x:Key="PlayerElapsedBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerDurationBrush" Color="#AAFFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerIconBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerIconSubtleBrush" Color="#BBFFFFFF" />
+            <Color x:Key="PlayerIconDisabledColor">#55FFFFFF</Color>
+            <SolidColorBrush x:Key="PlayerIconDisabledBrush" Color="{StaticResource PlayerIconDisabledColor}" />
+            <SolidColorBrush x:Key="PlayerCaptionForegroundBrush" Color="#E6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerCaptionInactiveForegroundBrush" Color="#80FFFFFF" />
+            <SolidColorBrush x:Key="PlayerCloseAccentBrush" Color="#FFFF5F57" />
+
+            <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerFlyoutHoverBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="PlayerFlyoutPressedBrush" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="PlayerSurfaceBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerSectionCardBrush" Color="#14FFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerToastBackgroundBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerToastBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerToastTextBrush" Color="#FFFFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerStatsBackgroundBrush" Color="#CC1F1F1F" />
+            <SolidColorBrush x:Key="PlayerStatsBorderBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsHeadingBrush" Color="#D9FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsLabelBrush" Color="#A6FFFFFF" />
+            <SolidColorBrush x:Key="PlayerStatsValueBrush" Color="#FFFFFFFF" />
+
+            <SolidColorBrush x:Key="PlayerHwActiveBgBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.22" />
+            <SolidColorBrush x:Key="PlayerHwActiveFgBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="PlayerHwFallbackBgBrush" Color="#28F59E0B" />
+            <SolidColorBrush x:Key="PlayerHwFallbackFgBrush" Color="#FFFCD34D" />
+            <SolidColorBrush x:Key="PlayerHwOffBgBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="PlayerHwOffFgBrush" Color="#CCFFFFFF" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Layout & Sizing Tokens -->
+    <x:Double x:Key="PlayerBarButtonSize">36</x:Double>
+    <x:Double x:Key="PlayerTitleFontSize">18</x:Double>
+    <x:Double x:Key="PlayerMetaFontSize">12</x:Double>
+    <x:Double x:Key="PlayerTopBarHeight">32</x:Double>
+    <x:Double x:Key="PlayerCaptionButtonWidth">46</x:Double>
+    <CornerRadius x:Key="PlayerToastCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="PlayerStatsCornerRadius">8</CornerRadius>
+
+    <!-- Boxless Scale + Brighten + Accent Hover Template with 3-state ActiveIndicator pill -->
+    <ControlTemplate x:Key="PlayerIconButtonTemplate" TargetType="Button">
+        <Grid x:Name="RootGrid" Background="Transparent">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.12" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleX" To="1.0" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleY" To="1.0" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Foreground">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PlayerAccentBrush}" />
+                            </ObjectAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.12" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleX" To="1.12" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleY" To="1.12" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Foreground">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PlayerAccentBrush}" />
+                            </ObjectAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.08" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.08" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.08" />
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="0.32" Duration="0:0:0.08" />
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="ActiveStates">
+                    <VisualState x:Name="Inactive">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="ActiveIndicator" Storyboard.TargetProperty="Opacity" To="0.0" Duration="0:0:0.12" />
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Active">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="ActiveIndicator" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.12" />
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter
+                x:Name="IconPresenter"
+                Content="{TemplateBinding Content}"
+                Foreground="{TemplateBinding Foreground}"
+                FontFamily="{TemplateBinding FontFamily}"
+                FontSize="{TemplateBinding FontSize}"
+                Opacity="1.0"
+                RenderTransformOrigin="0.5,0.5"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+                <ContentPresenter.RenderTransform>
+                    <ScaleTransform x:Name="IconScale" ScaleX="1.0" ScaleY="1.0" />
+                </ContentPresenter.RenderTransform>
+            </ContentPresenter>
+            <Border
+                x:Name="ActiveIndicator"
+                Width="12"
+                Height="2.5"
+                CornerRadius="1.25"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,2"
+                Opacity="0"
+                IsHitTestVisible="False"
+                Background="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        </Grid>
+    </ControlTemplate>
+
+    <!-- Boxless Close Button Template (uses soft red accent instead of square hover box) -->
+    <ControlTemplate x:Key="PlayerCloseIconButtonTemplate" TargetType="Button">
+        <Grid x:Name="RootGrid" Background="Transparent">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.12" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleX" To="1.0" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleY" To="1.0" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Foreground">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PlayerCloseAccentBrush}" />
+                            </ObjectAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.12" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleX" To="1.18" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleY" To="1.18" Duration="0:0:0.12">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Foreground">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PlayerCloseAccentBrush}" />
+                            </ObjectAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.08" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleX" To="0.92" Duration="0:0:0.08" />
+                            <DoubleAnimation Storyboard.TargetName="IconScale" Storyboard.TargetProperty="ScaleY" To="0.92" Duration="0:0:0.08" />
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Opacity" To="0.32" Duration="0:0:0.08" />
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter
+                x:Name="IconPresenter"
+                Content="{TemplateBinding Content}"
+                Foreground="{TemplateBinding Foreground}"
+                FontFamily="{TemplateBinding FontFamily}"
+                FontSize="{TemplateBinding FontSize}"
+                Opacity="1.0"
+                RenderTransformOrigin="0.5,0.5"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+                <ContentPresenter.RenderTransform>
+                    <ScaleTransform x:Name="IconScale" ScaleX="1.0" ScaleY="1.0" />
+                </ContentPresenter.RenderTransform>
+            </ContentPresenter>
+        </Grid>
+    </ControlTemplate>
+
+    <!-- Shared OSD Button Styles -->
+    <Style x:Key="PlayerBarButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource PlayerBarButtonSize}" />
+        <Setter Property="Height" Value="{StaticResource PlayerBarButtonSize}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource PlayerIconBrush}" />
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Template" Value="{StaticResource PlayerIconButtonTemplate}" />
+    </Style>
+
+    <Style x:Key="PlayerPlayButtonStyle" TargetType="Button" BasedOn="{StaticResource PlayerBarButtonStyle}">
+        <Setter Property="FontSize" Value="18" />
+    </Style>
+
+    <!-- Flush Top-Bar Caption Button Styles (46x32, boxless scale + accent hover) -->
+    <Style x:Key="PlayerCaptionButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource PlayerCaptionButtonWidth}" />
+        <Setter Property="Height" Value="{StaticResource PlayerTopBarHeight}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource PlayerCaptionForegroundBrush}" />
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Template" Value="{StaticResource PlayerIconButtonTemplate}" />
+    </Style>
+
+    <Style x:Key="PlayerCloseCaptionButtonStyle" TargetType="Button" BasedOn="{StaticResource PlayerCaptionButtonStyle}">
+        <Setter Property="Template" Value="{StaticResource PlayerCloseIconButtonTemplate}" />
+    </Style>
+
+    <Style x:Key="PlayerTopBarIconButtonStyle" TargetType="Button" BasedOn="{StaticResource PlayerCaptionButtonStyle}">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+
+    <!-- Shared Overlay Card Styles (unified color, opacity, border, and Windows 11 OverlayCornerRadius) -->
+    <Style x:Key="PlayerToastBorderStyle" TargetType="Border">
+        <Setter Property="Padding" Value="16,9" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+        <Setter Property="Background" Value="{ThemeResource PlayerSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource PlayerSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="PlayerStatsBorderStyle" TargetType="Border">
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+        <Setter Property="Background" Value="{ThemeResource PlayerSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource PlayerSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="PlayerStatsSectionStyle" TargetType="Border">
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="Background" Value="{ThemeResource PlayerSectionCardBrush}" />
+    </Style>
+
+    <!-- Shared single instance so runtime opacity updates reach every open menu, submenu, and flyout immediately -->
+    <SolidColorBrush x:Key="PlayerFlyoutSurfaceBrush" Color="#FF1F1F1F" />
+
+    <!-- Unified Flyout & Context Menu Presenter Styles (SystemBackdrop nulled so Background opacity actually applies) -->
+    <Style x:Key="PlayerMenuFlyoutPresenterStyle" TargetType="MenuFlyoutPresenter">
+        <Setter Property="SystemBackdrop" Value="{x:Null}" />
+        <Setter Property="Background" Value="{StaticResource PlayerFlyoutSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource PlayerSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="4" />
+    </Style>
+
+    <Style x:Key="PlayerFlyoutPresenterStyle" TargetType="FlyoutPresenter">
+        <Setter Property="Background" Value="{StaticResource PlayerFlyoutSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource PlayerSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="4" />
+    </Style>
+
+</ResourceDictionary>
