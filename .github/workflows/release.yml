@@ -21,7 +21,7 @@ jobs:
     env:
       # Pinned official dependency URLs (update together with Directory.Packages.props when bumping SDK/libmpv).
       WASDK_RUNTIME_URL: https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe
-      MPV_DEV_URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-dev-x86_64-20261210-git-afd386480c.7z
+      MPV_DEV_URL: https://github.com/mpv-player/mpv/releases/download/v0.42.0/libmpv-v0.42.0-x86_64-w64-mingw32-gpl.zip
       INNO_SETUP_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
 
     steps:
@@ -69,13 +69,13 @@ jobs:
           dotnet test tests/Cero.Core.Tests/Cero.Core.Tests.csproj -c Release -p:Platform=x64 --no-restore
           dotnet test tests/Cero.Platform.Tests/Cero.Platform.Tests.csproj -c Release -p:Platform=x64 --no-restore
 
-      - name: Download libmpv-2.dll (GPL x86_64)
+      - name: Download libmpv-2.dll (official mpv v0.42.0 GPL x86_64)
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP "mpv-dev.7z"
-          $extract = Join-Path $env:RUNNER_TEMP "mpv-dev"
+          $archive = Join-Path $env:RUNNER_TEMP "libmpv.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "libmpv"
           Invoke-WebRequest -Uri $env:MPV_DEV_URL -OutFile $archive
-          7z x $archive -o"$extract" -y | Out-Null
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
           $dll = Get-ChildItem -Path $extract -Filter "libmpv-2.dll" -Recurse | Select-Object -First 1
           if (-not $dll) { throw "libmpv-2.dll not found in downloaded archive." }
           Copy-Item -Path $dll.FullName -Destination "src\Cero.App\libmpv-2.dll" -Force
@@ -140,4 +140,4 @@ jobs:
             installer/out/Cero-Setup-${{ steps.ver.outputs.version }}-x64.exe
             installer/out/Cero-Setup-${{ steps.ver.outputs.version }}-x64.exe.sha256
           body: |
-            Includes `WindowsAppRuntimeInstall-x64.exe` (Windows App SDK `2.7.2`) and a GPL build of `libmpv-2.dll` (`shinchiro/mpv-winbuild-cmake` release `20261210`).
+            Includes `WindowsAppRuntimeInstall-x64.exe` (Windows App SDK `2.7.2`) and the official GPL build of `libmpv-2.dll` (`mpv-player/mpv` `v0.42.0`).
