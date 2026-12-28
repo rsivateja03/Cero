@@ -138,7 +138,11 @@ public sealed class MpvEngine : IMediaEngine
                 if (initError < 0)
                     throw new InvalidOperationException($"mpv_initialize failed ({FormatError(initError)}).");
 
+#if DEBUG
                 RequestLogMessages(ctx, "warn");
+#else
+                RequestLogMessages(ctx, "error");
+#endif
                 Observe(ctx, "display-swapchain", TagSwapChain, MpvFormat.Int64);
                 Observe(ctx, "time-pos", TagTimePos, MpvFormat.Double);
                 Observe(ctx, "duration", TagDuration, MpvFormat.Double);
@@ -617,7 +621,7 @@ public sealed class MpvEngine : IMediaEngine
         if (string.Equals(prefix, "vo/gpu-next/d3d11", StringComparison.OrdinalIgnoreCase) &&
             text.Contains("Failed to query swap chain's output information", StringComparison.OrdinalIgnoreCase))
         {
-            AppLog.Info(LogLayer.Mpv, prefix, $"{text} (expected in composition mode)");
+            AppLog.Debug(LogLayer.Mpv, prefix, $"{text} (expected in composition mode)");
             return;
         }
 
