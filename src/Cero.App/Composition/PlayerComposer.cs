@@ -156,7 +156,6 @@ public sealed class PlayerComposer : IDisposable
         Timeline = Track(new TimelineController(
             Engine,
             Session,
-            preferencesStore,
             dispatcher,
             rootContainer,
             timelineSlider,

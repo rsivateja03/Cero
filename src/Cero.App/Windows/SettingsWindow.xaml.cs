@@ -327,8 +327,11 @@ public sealed partial class SettingsWindow : Window
         };
         ResumeToggle.Toggled += (_, _) =>
             UpdatePref(p => p with { ResumeLastPosition = ResumeToggle.IsOn });
-        HrSeekToggle.Toggled += (_, _) =>
-            UpdatePref(p => p with { HrSeek = HrSeekToggle.IsOn });
+        HrSeekCombo.SelectionChanged += (_, _) =>
+        {
+            if (TryGetEnum(HrSeekCombo, out HrSeekMode mode))
+                UpdatePref(p => p with { HrSeek = mode });
+        };
         MouseWheelCombo.SelectionChanged += (_, _) =>
         {
             if (TryGetEnum(MouseWheelCombo, out WheelGestureAction action))
@@ -795,7 +798,7 @@ public sealed partial class SettingsWindow : Window
             SelectTag(SeekFeedbackCombo, p.SeekFeedback.ToString());
             SelectTag(EndOfPlaylistCombo, p.EndOfPlaylist.ToString());
             ResumeToggle.IsOn = p.ResumeLastPosition;
-            HrSeekToggle.IsOn = p.HrSeek;
+            SelectTag(HrSeekCombo, p.HrSeek.ToString());
             SelectTag(MouseWheelCombo, p.MouseWheelAction.ToString());
             SelectTag(ShiftWheelCombo, p.ShiftWheelAction.ToString());
             SelectTag(HorizontalWheelCombo, p.HorizontalWheelAction.ToString());

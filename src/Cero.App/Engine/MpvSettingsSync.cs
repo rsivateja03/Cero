@@ -34,7 +34,7 @@ public static class MpvSettingsSync
             InterpolationFilter.Gaussian => "gaussian",
             _ => "oversample"
         });
-        engine.SetProperty("hr-seek", preferences.HrSeek ? "yes" : "no");
+        engine.SetProperty("hr-seek", preferences.HrSeek.ToMpvValue());
 
         engine.SetPropertyInt64("volume-max", preferences.MaxVolume);
         engine.SetProperty("alang", preferences.PreferredAudioLanguages);

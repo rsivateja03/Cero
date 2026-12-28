@@ -79,7 +79,13 @@ public sealed class TransportController : IDisposable
         if (_disposed || !_session.HasMedia)
             return;
 
+        bool wasScrubPaused = _session.IsScrubPaused;
+        _session.IsScrubPaused = false;
         _engine.SetPaused(paused);
+
+        // libmpv may already be paused from scrubbing and suppress a duplicate PauseChanged(true).
+        if (wasScrubPaused)
+            ApplyPauseState(paused);
     }
 
     public void SeekRelative(int direction) => SeekSteps(direction < 0 ? -1 : 1);
@@ -123,21 +129,33 @@ public sealed class TransportController : IDisposable
             if (_disposed)
                 return;
 
-            _session.IsPaused = isPaused;
-            UpdatePlayPauseUi();
-            _displayServices.SetAwakeLock(_session.HasMedia && !isPaused);
-            _session.NotifyChanged();
-
-            if (_session.HasMedia)
+            if (_session.IsScrubPaused)
             {
-                if (isPaused && _preferencesStore.Current.KeepOsdOnPause)
-                    _osd.Reveal();
-                else
-                    _osd.Refresh();
-
-                _cursor.Refresh();
+                if (!isPaused && !_session.IsScrubbing)
+                    _session.IsScrubPaused = false;
+                return;
             }
+
+            ApplyPauseState(isPaused);
         });
+    }
+
+    private void ApplyPauseState(bool isPaused)
+    {
+        _session.IsPaused = isPaused;
+        UpdatePlayPauseUi();
+        _displayServices.SetAwakeLock(_session.HasMedia && !isPaused);
+        _session.NotifyChanged();
+
+        if (_session.HasMedia)
+        {
+            if (isPaused && _preferencesStore.Current.KeepOsdOnPause)
+                _osd.Reveal();
+            else
+                _osd.Refresh();
+
+            _cursor.Refresh();
+        }
     }
 
     private void UpdatePlayPauseUi()

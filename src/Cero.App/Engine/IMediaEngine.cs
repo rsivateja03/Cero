@@ -25,6 +25,7 @@ public interface IMediaEngine : IDisposable
     event Action? FileLoaded;
     event Action? FileEnded;
     event Action<string>? FileFailed;
+    event Action? PlaybackRestarted;
 
     void Initialize(
         int physicalWidthPx,

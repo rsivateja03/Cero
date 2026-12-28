@@ -10,6 +10,54 @@ public enum SeekFeedbackMode
     [JsonStringEnumMemberName("controls")] Controls
 }
 
+[JsonConverter(typeof(HrSeekModeConverter))]
+public enum HrSeekMode
+{
+    Off,
+    Absolute,
+    Always
+}
+
+/// <summary>Maps mpv hr-seek strings ("no", "absolute", "yes") and migrates legacy boolean settings.</summary>
+public sealed class HrSeekModeConverter : JsonConverter<HrSeekMode>
+{
+    public override HrSeekMode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.True)
+            return HrSeekMode.Always;
+        if (reader.TokenType == JsonTokenType.False)
+            return HrSeekMode.Off;
+
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            string? value = reader.GetString();
+            if (string.Equals(value, "no", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "Off", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "keyframes", StringComparison.OrdinalIgnoreCase))
+            {
+                return HrSeekMode.Off;
+            }
+
+            if (string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "always", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "on", StringComparison.OrdinalIgnoreCase))
+            {
+                return HrSeekMode.Always;
+            }
+
+            if (string.Equals(value, "absolute", StringComparison.OrdinalIgnoreCase))
+                return HrSeekMode.Absolute;
+        }
+
+        return HrSeekMode.Absolute;
+    }
+
+    public override void Write(Utf8JsonWriter writer, HrSeekMode value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(value.ToMpvValue());
+    }
+}
+
 [JsonConverter(typeof(JsonStringEnumConverter<HwDecodeMode>))]
 public enum HwDecodeMode
 {

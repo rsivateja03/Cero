@@ -402,10 +402,14 @@
 
                         <controls:SettingsCard
                             HorizontalAlignment="Stretch"
-                            Header="Frame-accurate seeking"
-                            Description="Precise frame targeting when skipping or dragging the seekbar (hr-seek). Off uses faster keyframe seeks.">
+                            Header="Precise seeking"
+                            Description="Controls when seeking targets exact frames instead of keyframes (hr-seek).">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <ToggleSwitch x:Name="HrSeekToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                <ComboBox x:Name="HrSeekCombo" Width="170">
+                                    <ComboBoxItem Content="Keyframes" Tag="Off" />
+                                    <ComboBoxItem Content="Exact on clicks" Tag="Absolute" />
+                                    <ComboBoxItem Content="Always exact" Tag="Always" />
+                                </ComboBox>
                                 <Button x:Name="HrSeekReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
                             </StackPanel>
                         </controls:SettingsCard>

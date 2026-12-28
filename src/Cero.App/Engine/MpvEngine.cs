@@ -60,6 +60,7 @@ public sealed class MpvEngine : IMediaEngine
     public event Action? FileLoaded;
     public event Action? FileEnded;
     public event Action<string>? FileFailed;
+    public event Action? PlaybackRestarted;
 
     public void Initialize(
         int physicalWidthPx,
@@ -116,7 +117,7 @@ public sealed class MpvEngine : IMediaEngine
                 SetOption(ctx, "keep-open", "no");
                 SetOption(ctx, "hwdec", "auto-safe");
                 SetOption(ctx, "audio-pitch-correction", "yes");
-                SetOption(ctx, "hr-seek", "no");
+                SetOption(ctx, "hr-seek", "absolute");
                 SetOption(ctx, "slang", "eng,en");
                 SetOption(ctx, "screenshot-format", "png");
                 SetOption(ctx, "screenshot-png-compression", "0");
@@ -559,6 +560,10 @@ public sealed class MpvEngine : IMediaEngine
 
             case MpvEventId.VideoReconfig:
                 RefreshVideoDisplaySize(ctx);
+                break;
+
+            case MpvEventId.PlaybackRestart:
+                PlaybackRestarted?.Invoke();
                 break;
 
             case MpvEventId.EndFile when ev.Data != IntPtr.Zero:

@@ -89,6 +89,10 @@ public sealed class PreferencesNormalizeTests : IDisposable
     [Fact]
     public void MpvOptionMap_MapsExpectedStrings()
     {
+        Assert.Equal("no", HrSeekMode.Off.ToMpvValue());
+        Assert.Equal("absolute", HrSeekMode.Absolute.ToMpvValue());
+        Assert.Equal("yes", HrSeekMode.Always.ToMpvValue());
+
         Assert.Equal("auto-safe", HwDecodeMode.AutoSafe.ToMpvValue());
         Assert.Equal("d3d11va", HwDecodeMode.D3D11VA.ToMpvValue());
         Assert.Equal("d3d11va-copy", HwDecodeMode.D3D11VACopy.ToMpvValue());
@@ -317,7 +321,34 @@ public sealed class PreferencesNormalizeTests : IDisposable
         Assert.True(store.Current.KeepOsdOnPause);
         Assert.True(store.Current.ShowCtxClose);
         Assert.Equal(SeekFeedbackMode.Controls, store.Current.SeekFeedback);
+        Assert.Equal(HrSeekMode.Absolute, store.Current.HrSeek);
         Assert.Equal(100, store.Current.DefaultVolume);
+    }
+
+    [Fact]
+    public void HrSeekMode_MigratesLegacyBooleansAndMpvStrings()
+    {
+        string settingsPath = Path.Combine(_tempDir, "hrseek-settings.json");
+        string backupPath = Path.Combine(_tempDir, "hrseek-settings.bak");
+        using var store = new PreferencesStore(settingsPath, backupPath);
+
+        Assert.True(store.TryImportJson("""{"HrSeek": true}""", out string err1), err1);
+        Assert.Equal(HrSeekMode.Always, store.Current.HrSeek);
+
+        Assert.True(store.TryImportJson("""{"HrSeek": false}""", out string err2), err2);
+        Assert.Equal(HrSeekMode.Off, store.Current.HrSeek);
+
+        Assert.True(store.TryImportJson("""{"HrSeek": "absolute"}""", out string err3), err3);
+        Assert.Equal(HrSeekMode.Absolute, store.Current.HrSeek);
+
+        Assert.True(store.TryImportJson("""{"HrSeek": "no"}""", out string err4), err4);
+        Assert.Equal(HrSeekMode.Off, store.Current.HrSeek);
+
+        Assert.True(store.TryImportJson("""{"HrSeek": "yes"}""", out string err5), err5);
+        Assert.Equal(HrSeekMode.Always, store.Current.HrSeek);
+
+        Assert.True(store.TryImportJson("""{"HrSeek": "unknown"}""", out string err6), err6);
+        Assert.Equal(HrSeekMode.Absolute, store.Current.HrSeek);
     }
 
     [Fact]

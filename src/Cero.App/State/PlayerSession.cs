@@ -23,6 +23,8 @@ public sealed class PlayerSession
     public bool CanPrevious { get; set; }
     public bool CanNext { get; set; }
     public bool IsFullscreen { get; set; }
+    public bool IsScrubbing { get; set; }
+    public bool IsScrubPaused { get; set; }
 
     public event Action? StateChanged;
 
@@ -42,6 +44,8 @@ public sealed class PlayerSession
         AudioTracks = [];
         SubtitleTracks = [];
         Chapters = [];
+        IsScrubbing = false;
+        IsScrubPaused = false;
         NotifyChanged();
     }
 
@@ -62,6 +66,8 @@ public sealed class PlayerSession
         Chapters = [];
         CanPrevious = false;
         CanNext = false;
+        IsScrubbing = false;
+        IsScrubPaused = false;
         NotifyChanged();
     }
 }

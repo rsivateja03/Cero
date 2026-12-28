@@ -51,7 +51,7 @@ public sealed class PlayerAndSettingsUiTests
         // Playback tab
         SelectNavTab(settings, "Playback");
         Assert.NotNull(FindById(settings, "SeekStepCombo"));
-        Assert.NotNull(FindById(settings, "HrSeekToggle"));
+        Assert.NotNull(FindById(settings, "HrSeekCombo"));
 
         // Video tab: hosts Blur video edges + collapsed Advanced expander
         SelectNavTab(settings, "Video");

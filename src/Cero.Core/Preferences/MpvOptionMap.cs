@@ -3,6 +3,13 @@ namespace Cero.Core.Preferences;
 /// <summary>Pure mapping from preference enums to libmpv option strings.</summary>
 public static class MpvOptionMap
 {
+    public static string ToMpvValue(this HrSeekMode mode) => mode switch
+    {
+        HrSeekMode.Off => "no",
+        HrSeekMode.Always => "yes",
+        _ => "absolute"
+    };
+
     public static string ToMpvValue(this HwDecodeMode mode) => mode switch
     {
         HwDecodeMode.AutoSafe => "auto-safe",

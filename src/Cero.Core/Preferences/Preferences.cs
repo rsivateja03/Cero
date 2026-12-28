@@ -18,7 +18,7 @@ public sealed record Preferences
     public int SeekStepSeconds { get; init; } = 5;
     public SeekFeedbackMode SeekFeedback { get; init; } = SeekFeedbackMode.Controls;
     public bool ResumeLastPosition { get; init; } = false;
-    public bool HrSeek { get; init; } = false;
+    public HrSeekMode HrSeek { get; init; } = HrSeekMode.Absolute;
     public bool KeepOsdOnPause { get; init; } = true;
     public EndOfPlaylistMode EndOfPlaylist { get; init; } = EndOfPlaylistMode.CloseWindow;
     public WheelGestureAction MouseWheelAction { get; init; } = WheelGestureAction.Volume;
@@ -230,6 +230,7 @@ public sealed record Preferences
         {
             SeekStepSeconds = seekStep,
             SeekFeedback = Enum.IsDefined(SeekFeedback) ? SeekFeedback : SeekFeedbackMode.Controls,
+            HrSeek = Enum.IsDefined(HrSeek) ? HrSeek : HrSeekMode.Absolute,
             EndOfPlaylist = Enum.IsDefined(EndOfPlaylist) ? EndOfPlaylist : EndOfPlaylistMode.CloseWindow,
             MouseWheelAction = Enum.IsDefined(MouseWheelAction) ? MouseWheelAction : WheelGestureAction.Volume,
             ShiftWheelAction = Enum.IsDefined(ShiftWheelAction) ? ShiftWheelAction : WheelGestureAction.Seek,

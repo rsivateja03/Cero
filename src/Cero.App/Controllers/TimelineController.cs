@@ -6,23 +6,25 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Cero.App.Engine;
 using Cero.App.State;
-using Cero.Core.Persistence;
 using Cero.Core.Playback;
 using Windows.Foundation;
 
 namespace Cero.App.Controllers;
 
-/// <summary>Owns timeline slider, timestamps, throttled 30 Hz keyframe scrubbing, and always-on hover/drag time pill.</summary>
+/// <summary>Owns timeline slider, timestamps, mpv-aligned seeking with coalesced keyframe drag-pause, and hover/drag time pill.</summary>
 public sealed class TimelineController : IDisposable
 {
-    private static readonly TimeSpan LiveScrubInterval = TimeSpan.FromMilliseconds(33); // ~30 Hz
+    private const string SeekAbsolute = "absolute";
+    private const string SeekAbsoluteKeyframes = "absolute+keyframes";
+    private static readonly TimeSpan SeekInFlightTimeout = TimeSpan.FromMilliseconds(500);
+    private const double DragThresholdDip = 4.0;
+    private const double SameSeekEpsilonSeconds = 0.001;
     private const double SliderThumbInsetDip = 9.0;
     private const double PreviewHorizontalMarginDip = 8.0;
     private const double PreviewGapDip = 8.0;
 
     private readonly IMediaEngine _engine;
     private readonly PlayerSession _session;
-    private readonly PreferencesStore _preferencesStore;
     private readonly DispatcherQueue _dispatcher;
     private readonly FrameworkElement _rootContainer;
     private readonly Slider _slider;
@@ -46,13 +48,19 @@ public sealed class TimelineController : IDisposable
     private double _cachedCardHeight;
     private bool _isUpdatingFromEngine;
     private bool _isScrubbing;
-    private DateTimeOffset _lastLiveScrubUtc = DateTimeOffset.MinValue;
+    private bool _hasDragged;
+    private bool _scrubPausedEngine;
+    private double _pressPointerX;
+    private bool _seekInFlight;
+    private DateTimeOffset _lastSeekSentUtc = DateTimeOffset.MinValue;
+    private double? _pendingSeekTarget;
+    private double? _lastDispatchedSeekTarget;
+    private string? _lastDispatchedSeekMode;
     private bool _disposed;
 
     public TimelineController(
         IMediaEngine engine,
         PlayerSession session,
-        PreferencesStore preferencesStore,
         DispatcherQueue dispatcher,
         FrameworkElement rootContainer,
         Slider slider,
@@ -66,7 +74,6 @@ public sealed class TimelineController : IDisposable
     {
         _engine = engine;
         _session = session;
-        _preferencesStore = preferencesStore;
         _dispatcher = dispatcher;
         _rootContainer = rootContainer;
         _slider = slider;
@@ -93,6 +100,9 @@ public sealed class TimelineController : IDisposable
 
         _engine.TimePosChanged += OnEngineTimePosChanged;
         _engine.DurationChanged += OnEngineDurationChanged;
+        _engine.PlaybackRestarted += OnEnginePlaybackRestarted;
+        _engine.FileLoaded += OnEngineFileTransition;
+        _engine.FileEnded += OnEngineFileTransition;
         _osd.VisibilityChanged += OnOsdVisibilityChanged;
     }
 
@@ -100,7 +110,7 @@ public sealed class TimelineController : IDisposable
 
     public void Reset()
     {
-        _isScrubbing = false;
+        ClearSeekAndScrubState();
         _lastElapsedWholeSeconds = -1;
         _osd.SetScrubbing(false);
         HidePreview();
@@ -119,9 +129,69 @@ public sealed class TimelineController : IDisposable
         }
     }
 
+    private void OnEngineFileTransition()
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_disposed)
+                return;
+
+            ClearSeekAndScrubState();
+            _osd.SetScrubbing(false);
+            HidePreview();
+        });
+    }
+
+    private void ClearSeekAndScrubState()
+    {
+        _isScrubbing = false;
+        _hasDragged = false;
+        _scrubPausedEngine = false;
+        _session.IsScrubbing = false;
+        _session.IsScrubPaused = false;
+        _seekInFlight = false;
+        _pendingSeekTarget = null;
+        _lastDispatchedSeekTarget = null;
+        _lastDispatchedSeekMode = null;
+    }
+
+    private bool IsSeekInFlightActive() =>
+        _seekInFlight && DateTimeOffset.UtcNow - _lastSeekSentUtc < SeekInFlightTimeout;
+
+    private bool IsSameSeek(double target, string mode) =>
+        _lastDispatchedSeekTarget is double lastTarget &&
+        string.Equals(_lastDispatchedSeekMode, mode, StringComparison.Ordinal) &&
+        Math.Abs(lastTarget - target) <= SameSeekEpsilonSeconds;
+
+    private void SendSeek(double target, string mode)
+    {
+        _seekInFlight = true;
+        _lastSeekSentUtc = DateTimeOffset.UtcNow;
+        _lastDispatchedSeekTarget = target;
+        _lastDispatchedSeekMode = mode;
+        _engine.Seek(target, mode);
+    }
+
+    private void OnEnginePlaybackRestarted()
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_disposed)
+                return;
+
+            _seekInFlight = false;
+            if (_isScrubbing && _hasDragged && _session.HasMedia && _pendingSeekTarget is double pending)
+            {
+                _pendingSeekTarget = null;
+                if (!IsSameSeek(pending, SeekAbsoluteKeyframes))
+                    SendSeek(pending, SeekAbsoluteKeyframes);
+            }
+        });
+    }
+
     private void OnOsdVisibilityChanged(bool isVisible)
     {
-        if (isVisible && !_isScrubbing && !_disposed)
+        if (isVisible && !_isScrubbing && !IsSeekInFlightActive() && !_disposed)
             ApplyDisplayedPosition(_session.PositionSeconds, forceFormat: true);
     }
 
@@ -133,7 +203,7 @@ public sealed class TimelineController : IDisposable
                 return;
 
             _session.PositionSeconds = positionSeconds;
-            if (_isScrubbing || !_osd.IsVisible)
+            if (_isScrubbing || IsSeekInFlightActive() || !_osd.IsVisible)
                 return;
 
             ApplyDisplayedPosition(positionSeconds, forceFormat: false);
@@ -189,6 +259,11 @@ public sealed class TimelineController : IDisposable
             return;
 
         _isScrubbing = true;
+        _hasDragged = false;
+        _scrubPausedEngine = false;
+        _pressPointerX = e.GetCurrentPoint(_slider).Position.X;
+        _pendingSeekTarget = null;
+        _session.IsScrubbing = true;
         _osd.SetScrubbing(true);
         ShowDragTimePreview(_slider.Value);
     }
@@ -199,25 +274,58 @@ public sealed class TimelineController : IDisposable
             return;
 
         _isScrubbing = false;
+        _hasDragged = false;
+        _session.IsScrubbing = false;
+        _pendingSeekTarget = null;
         _osd.SetScrubbing(false);
         HidePreview();
 
         if (_session.HasMedia)
-            _engine.Seek(_slider.Value, _preferencesStore.Current.HrSeek ? "absolute+exact" : "absolute");
+        {
+            double target = _slider.Value;
+            // Plain "absolute" delegates exact vs keyframe directly to libmpv's hr-seek option (no / absolute / yes).
+            if (!IsSameSeek(target, SeekAbsolute))
+                SendSeek(target, SeekAbsolute);
+        }
+
+        _lastDispatchedSeekTarget = null;
+        _lastDispatchedSeekMode = null;
+
+        if (_scrubPausedEngine)
+        {
+            _scrubPausedEngine = false;
+            if (_session.IsScrubPaused)
+                _engine.SetPaused(false);
+        }
 
         _restoreFocus();
     }
 
     private void OnSliderPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_disposed || _isScrubbing || !_session.HasMedia)
+        if (_disposed || !_session.HasMedia)
             return;
+
+        double pointerX = e.GetCurrentPoint(_slider).Position.X;
+        if (_isScrubbing)
+        {
+            if (!_hasDragged && Math.Abs(pointerX - _pressPointerX) >= DragThresholdDip)
+            {
+                _hasDragged = true;
+                if (!_session.IsPaused)
+                {
+                    _scrubPausedEngine = true;
+                    _session.IsScrubPaused = true;
+                    _engine.SetPaused(true);
+                }
+            }
+            return;
+        }
 
         double duration = _session.DurationSeconds;
         if (duration <= 0 || _slider.ActualWidth <= 0)
             return;
 
-        double pointerX = e.GetCurrentPoint(_slider).Position.X;
         double usableWidth = Math.Max(1.0, _slider.ActualWidth - (SliderThumbInsetDip * 2.0));
         double fraction = Math.Clamp((pointerX - SliderThumbInsetDip) / usableWidth, 0.0, 1.0);
         ShowTimePreview(fraction, fraction * duration);
@@ -235,22 +343,29 @@ public sealed class TimelineController : IDisposable
             return;
 
         _elapsedText.Text = TimeFormatter.Format(e.NewValue);
+        _lastElapsedWholeSeconds = double.IsFinite(e.NewValue) && e.NewValue > 0 ? (int)e.NewValue : 0;
 
         if (_isScrubbing)
         {
             ShowDragTimePreview(e.NewValue);
 
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            if (now - _lastLiveScrubUtc >= LiveScrubInterval)
+            if (_hasDragged)
             {
-                _lastLiveScrubUtc = now;
-                _engine.Seek(e.NewValue, _preferencesStore.Current.HrSeek ? "absolute+exact" : "absolute+keyframes");
+                if (IsSameSeek(e.NewValue, SeekAbsoluteKeyframes))
+                    return;
+
+                if (IsSeekInFlightActive())
+                    _pendingSeekTarget = e.NewValue;
+                else
+                    SendSeek(e.NewValue, SeekAbsoluteKeyframes);
             }
+
+            // Defer seeking until either DragThresholdDip is crossed (live keyframe scrub) or PointerReleased (single click).
+            return;
         }
-        else
-        {
-            _engine.Seek(e.NewValue, _preferencesStore.Current.HrSeek ? "absolute+exact" : "absolute");
-        }
+
+        if (!IsSameSeek(e.NewValue, SeekAbsolute))
+            SendSeek(e.NewValue, SeekAbsolute);
     }
 
     private void ShowDragTimePreview(double seconds)
@@ -291,8 +406,12 @@ public sealed class TimelineController : IDisposable
             return;
 
         _disposed = true;
+        ClearSeekAndScrubState();
         _engine.TimePosChanged -= OnEngineTimePosChanged;
         _engine.DurationChanged -= OnEngineDurationChanged;
+        _engine.PlaybackRestarted -= OnEnginePlaybackRestarted;
+        _engine.FileLoaded -= OnEngineFileTransition;
+        _engine.FileEnded -= OnEngineFileTransition;
         _osd.VisibilityChanged -= OnOsdVisibilityChanged;
         _slider.ValueChanged -= OnSliderValueChanged;
         _slider.RemoveHandler(UIElement.PointerPressedEvent, _pressedHandler);
