@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release version
         id: ver
@@ -99,7 +101,7 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           dotnet publish src/Cero.App/Cero.App.csproj `
             -c Release -r win-x64 -p:Platform=x64 `
-            -p:Version=$v `
+            -p:MinVerVersionOverride=$v `
             -p:IncludeSourceRevisionInInformationalVersion=false `
             -p:DebugType=None -p:DebugSymbols=false -p:StripSymbols=true `
             -o publish/Cero
