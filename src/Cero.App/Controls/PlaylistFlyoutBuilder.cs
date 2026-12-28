@@ -11,17 +11,18 @@ using Windows.UI;
 
 namespace Cero.App.Controls;
 
-/// <summary>Populates a text-only playlist ListView that scrolls the active file into view and marquees only the hovered/focused row.</summary>
+/// <summary>Populates a text-only playlist ListView that centers the active file on open and marquees only the hovered/focused row.</summary>
 public static class PlaylistFlyoutBuilder
 {
     private const double RowWidthDip = 320.0;
-    private const double RowHeightDip = 22.0;
+    private const double RowHeightDip = 20.0;
 
     public static void Populate(
         ListView listView,
         PlaylistState playlist,
         Action<int> onSelectIndex,
-        Action onDismissFlyout)
+        Action onDismissFlyout,
+        bool isPaused = false)
     {
         ArgumentNullException.ThrowIfNull(listView);
         ArgumentNullException.ThrowIfNull(playlist);
@@ -43,17 +44,29 @@ public static class PlaylistFlyoutBuilder
             return;
         }
 
-        Brush? accentBg = Application.Current?.Resources?["PlayerHwActiveBgBrush"] as Brush;
-        Brush? accentFg = Application.Current?.Resources?["PlayerHwActiveFgBrush"] as Brush;
-        Brush? normalFg = Application.Current?.Resources?["PlayerToastTextBrush"] as Brush;
-        Brush hoverBg = Application.Current?.Resources?["PlayerFlyoutHoverBrush"] as Brush
-            ?? new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF));
-        Brush pressedBg = Application.Current?.Resources?["PlayerFlyoutPressedBrush"] as Brush
-            ?? new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-        Brush? transparentBg = null;
-        Brush? fallbackAccentBg = null;
-
-        ListViewItem? currentContainer = null;
+        ResourceDictionary? resources = Application.Current?.Resources;
+        Brush? normalFg = resources?["MenuFlyoutItemForeground"] as Brush
+            ?? resources?["TextFillColorPrimaryBrush"] as Brush;
+        Brush? accentDotBrush = resources?["PlayerHwActiveFgBrush"] as Brush
+            ?? resources?["PlayerAccentBrush"] as Brush
+            ?? normalFg;
+        Brush hoverBg = resources?["MenuFlyoutSubItemBackgroundPointerOver"] as Brush
+            ?? resources?["SubtleFillColorSecondaryBrush"] as Brush
+            ?? new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+        Brush pressedBg = resources?["MenuFlyoutSubItemBackgroundPressed"] as Brush
+            ?? resources?["SubtleFillColorTertiaryBrush"] as Brush
+            ?? new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF));
+        Brush transparentBg = new SolidColorBrush(Colors.Transparent);
+        double fontSize = resources?["ControlContentThemeFontSize"] is double fs ? fs : 14.0;
+        Thickness itemPadding = resources?["MenuFlyoutItemThemePadding"] is Thickness pad
+            ? pad
+            : new Thickness(11, 9, 11, 10);
+        Thickness itemMargin = resources?["MenuFlyoutItemMargin"] is Thickness mar
+            ? mar
+            : new Thickness(4, 2, 4, 2);
+        CornerRadius itemCornerRadius = resources?["ControlCornerRadius"] is CornerRadius cr
+            ? cr
+            : new CornerRadius(4);
 
         for (int i = 0; i < playlist.Count; i++)
         {
@@ -65,9 +78,9 @@ public static class PlaylistFlyoutBuilder
             var textBlock = new TextBlock
             {
                 Text = name,
-                FontSize = 13,
-                FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = isCurrent ? accentFg : normalFg,
+                FontSize = fontSize,
+                FontWeight = FontWeights.Normal,
+                Foreground = normalFg,
                 TextWrapping = TextWrapping.NoWrap,
                 VerticalAlignment = VerticalAlignment.Center,
                 RenderTransform = transform
@@ -91,45 +104,80 @@ public static class PlaylistFlyoutBuilder
             };
             textHost.Children.Add(textTrack);
 
-            var indexText = new TextBlock
+            // Width 12 + right margin 16 matches ToggleMenuFlyoutItem's CheckGlyph slot.
+            var dotHost = new Grid
             {
-                Text = $"{i + 1}.",
-                Width = 28,
-                FontSize = 12,
-                Opacity = isCurrent ? 0.9 : 0.55,
-                Foreground = isCurrent ? accentFg : normalFg,
+                Width = 12,
+                Margin = new Thickness(0, 0, 16, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Right
+                IsHitTestVisible = false
             };
-            Typography.SetNumeralAlignment(indexText, FontNumeralAlignment.Tabular);
 
-            var rowGrid = new Grid { ColumnSpacing = 8, Padding = new Thickness(8, 5, 8, 5) };
+            Storyboard? dotPulse = null;
+            if (isCurrent)
+            {
+                var liveDot = new Microsoft.UI.Xaml.Shapes.Ellipse
+                {
+                    Width = 5,
+                    Height = 5,
+                    Fill = accentDotBrush,
+                    Opacity = 1.0,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    IsHitTestVisible = false
+                };
+                dotHost.Children.Add(liveDot);
+
+                if (!isPaused)
+                {
+                    var pulseAnim = new DoubleAnimation
+                    {
+                        From = 1.0,
+                        To = 0.35,
+                        Duration = new Duration(TimeSpan.FromMilliseconds(900)),
+                        AutoReverse = true,
+                        RepeatBehavior = RepeatBehavior.Forever,
+                        EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                    };
+                    Storyboard.SetTarget(pulseAnim, liveDot);
+                    Storyboard.SetTargetProperty(pulseAnim, "Opacity");
+                    dotPulse = new Storyboard();
+                    dotPulse.Children.Add(pulseAnim);
+
+                    liveDot.Loaded += (_, _) =>
+                    {
+                        dotPulse.Stop();
+                        dotPulse.Begin();
+                    };
+                    liveDot.Unloaded += (_, _) =>
+                    {
+                        dotPulse.Stop();
+                        liveDot.Opacity = 1.0;
+                    };
+                }
+            }
+
+            var rowGrid = new Grid { Padding = itemPadding };
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(RowWidthDip) });
-            Grid.SetColumn(indexText, 0);
+            Grid.SetColumn(dotHost, 0);
             Grid.SetColumn(textHost, 1);
-            rowGrid.Children.Add(indexText);
+            rowGrid.Children.Add(dotHost);
             rowGrid.Children.Add(textHost);
-
-            Brush restingBg = isCurrent
-                ? (accentBg ?? (fallbackAccentBg ??= new SolidColorBrush(Color.FromArgb(0x38, 0x60, 0xA5, 0xFA))))
-                : (transparentBg ??= new SolidColorBrush(Colors.Transparent));
 
             var rowBorder = new Border
             {
-                CornerRadius = new CornerRadius(4),
-                Background = restingBg,
-                Child = rowGrid,
-                RenderTransformOrigin = new Point(0.5, 0.5)
+                CornerRadius = itemCornerRadius,
+                Margin = itemMargin,
+                Background = transparentBg,
+                Child = rowGrid
             };
-            var rowScale = new ScaleTransform { ScaleX = 1.0, ScaleY = 1.0 };
-            rowBorder.RenderTransform = rowScale;
 
             var item = new ListViewItem
             {
                 Padding = new Thickness(0),
-                Margin = new Thickness(0, 1, 0, 1),
-                MinHeight = 32,
+                Margin = new Thickness(0),
+                MinHeight = 0,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = rowBorder,
                 Tag = targetIndex
@@ -172,58 +220,118 @@ public static class PlaylistFlyoutBuilder
 
             item.PointerEntered += (_, _) =>
             {
-                if (!isCurrent) rowBorder.Background = hoverBg;
+                rowBorder.Background = hoverBg;
                 StartRowMarquee();
             };
             item.PointerExited += (_, _) =>
             {
-                rowBorder.Background = restingBg;
-                rowScale.ScaleX = 1.0;
-                rowScale.ScaleY = 1.0;
+                rowBorder.Background = transparentBg;
                 StopRowMarquee();
             };
-            item.PointerPressed += (_, _) =>
-            {
-                rowBorder.Background = pressedBg;
-                rowScale.ScaleX = 0.985;
-                rowScale.ScaleY = 0.985;
-            };
-            item.PointerReleased += (_, _) =>
-            {
-                rowBorder.Background = isCurrent ? restingBg : hoverBg;
-                rowScale.ScaleX = 1.0;
-                rowScale.ScaleY = 1.0;
-            };
+            item.PointerPressed += (_, _) => rowBorder.Background = pressedBg;
+            item.PointerReleased += (_, _) => rowBorder.Background = hoverBg;
             item.GotFocus += (_, _) => StartRowMarquee();
             item.LostFocus += (_, _) => StopRowMarquee();
-            item.Unloaded += (_, _) => StopRowMarquee();
+            item.Unloaded += (_, _) =>
+            {
+                StopRowMarquee();
+                dotPulse?.Stop();
+            };
 
             item.Tapped += (_, _) =>
             {
                 StopRowMarquee();
+                dotPulse?.Stop();
                 onDismissFlyout();
                 onSelectIndex(targetIndex);
             };
 
             listView.Items.Add(item);
-            if (isCurrent)
-                currentContainer = item;
+        }
+    }
+
+    /// <summary>Centers the active playlist row vertically after the flyout has opened and laid out.</summary>
+    public static void ScrollToCenter(ListView listView, int currentIndex)
+    {
+        ArgumentNullException.ThrowIfNull(listView);
+
+        if (currentIndex < 0 || currentIndex >= listView.Items.Count ||
+            listView.Items[currentIndex] is not ListViewItem target)
+        {
+            return;
         }
 
-        if (currentContainer is not null)
+        try
         {
-            listView.DispatcherQueue.TryEnqueue(() =>
+            listView.UpdateLayout();
+            ScrollViewer? scrollViewer = FindDescendant<ScrollViewer>(listView);
+            if (scrollViewer is null || scrollViewer.ViewportHeight <= 0)
             {
-                try
-                {
-                    listView.ScrollIntoView(currentContainer, ScrollIntoViewAlignment.Leading);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
-                {
-                    Cero.Core.Diagnostics.AppLog.Debug(nameof(PlaylistFlyoutBuilder), "ScrollIntoView skipped during flyout transition", ex);
-                }
-            });
+                listView.DispatcherQueue.TryEnqueue(
+                    Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                    () => CenterItem(listView, target));
+                return;
+            }
+
+            CenterItem(listView, target, scrollViewer);
         }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            Cero.Core.Diagnostics.AppLog.Debug(nameof(PlaylistFlyoutBuilder), "ScrollToCenter skipped during flyout transition", ex);
+        }
+    }
+
+    private static void CenterItem(ListView listView, ListViewItem target, ScrollViewer? scrollViewer = null)
+    {
+        try
+        {
+            listView.UpdateLayout();
+            scrollViewer ??= FindDescendant<ScrollViewer>(listView);
+            if (scrollViewer is null || scrollViewer.ViewportHeight <= 0 || scrollViewer.ScrollableHeight <= 0)
+                return;
+
+            if (target.ActualHeight <= 0)
+            {
+                listView.ScrollIntoView(target, ScrollIntoViewAlignment.Default);
+                listView.UpdateLayout();
+            }
+
+            if (target.ActualHeight <= 0)
+                return;
+
+            Point originInViewer = target.TransformToVisual(scrollViewer).TransformPoint(new Point(0, 0));
+            double itemTop = originInViewer.Y + scrollViewer.VerticalOffset;
+            double centeredOffset = Math.Clamp(
+                itemTop + (target.ActualHeight / 2.0) - (scrollViewer.ViewportHeight / 2.0),
+                0.0,
+                scrollViewer.ScrollableHeight);
+
+            _ = scrollViewer.ChangeView(
+                horizontalOffset: null,
+                verticalOffset: centeredOffset,
+                zoomFactor: null,
+                disableAnimation: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            Cero.Core.Diagnostics.AppLog.Debug(nameof(PlaylistFlyoutBuilder), "CenterItem skipped during flyout transition", ex);
+        }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+                return match;
+
+            if (FindDescendant<T>(child) is T nested)
+                return nested;
+        }
+
+        return null;
     }
 }
 

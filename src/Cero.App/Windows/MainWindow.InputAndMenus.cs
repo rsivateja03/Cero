@@ -406,7 +406,13 @@ public sealed partial class MainWindow
             PlaylistListView,
             _composer.Playlist.CurrentPlaylist,
             index => _composer.Playlist.PlayAtIndex(index),
-            () => PlaylistFlyout.Hide());
+            () => PlaylistFlyout.Hide(),
+            isPaused: _composer.Session.IsPaused);
+    }
+
+    private void PlaylistFlyout_Opened(object sender, object e)
+    {
+        PlaylistFlyoutBuilder.ScrollToCenter(PlaylistListView, _composer.Playlist.CurrentPlaylist.CurrentIndex);
     }
 
     private void PlayerContextMenu_Opening(object sender, object e)

@@ -348,11 +348,11 @@
                             ToolTipService.ToolTip="Playlist">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF2CE;" FontSize="16" IsHitTestVisible="False" />
                             <Button.Flyout>
-                                <Flyout x:Name="PlaylistFlyout" Placement="Top" FlyoutPresenterStyle="{StaticResource PlayerFlyoutPresenterStyle}" Opening="PlaylistFlyout_Opening" Closed="Flyout_Closed">
+                                <Flyout x:Name="PlaylistFlyout" Placement="Top" ShouldConstrainToRootBounds="False" FlyoutPresenterStyle="{StaticResource PlayerFlyoutPresenterStyle}" Opening="PlaylistFlyout_Opening" Opened="PlaylistFlyout_Opened" Closed="Flyout_Closed">
                                     <ListView
                                         x:Name="PlaylistListView"
                                         SelectionMode="None"
-                                        MaxHeight="340"
+                                        MaxHeight="430"
                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                                 </Flyout>

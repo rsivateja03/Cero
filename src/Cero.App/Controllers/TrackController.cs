@@ -180,7 +180,7 @@ public sealed class TrackController : IDisposable
     {
         _audioButton.IsEnabled = _session.HasMedia && _session.AudioTracks.Count > 0;
         _subtitleButton.IsEnabled = _session.HasMedia && _session.SubtitleTracks.Count > 0;
-        _chapterButton.IsEnabled = _session.HasMedia;
+        _chapterButton.IsEnabled = _session.HasMedia && _session.Chapters.Count > 0;
     }
 
     public void ApplySubtitlePolicyToCurrent(Preferences prefs)
