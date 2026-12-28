@@ -73,6 +73,7 @@ public sealed class PlayerComposer : IDisposable
         TextBlock durationText,
         Border seekPreviewCard,
         TranslateTransform seekPreviewTransform,
+        TextBlock seekPreviewChapterText,
         TextBlock seekPreviewTimeText,
         Button audioTrackButton,
         Button subtitleTrackButton,
@@ -163,6 +164,7 @@ public sealed class PlayerComposer : IDisposable
             durationText,
             seekPreviewCard,
             seekPreviewTransform,
+            seekPreviewChapterText,
             seekPreviewTimeText,
             Osd,
             restoreFocus));

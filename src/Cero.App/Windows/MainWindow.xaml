@@ -501,7 +501,7 @@
             </Grid>
         </Border>
 
-        <!-- Seekbar Hover & Drag Time Pill (always on) -->
+        <!-- Seekbar Hover & Drag Preview Card (timestamp always on; optional chapter name) -->
         <Border
             x:Name="SeekPreviewCard"
             HorizontalAlignment="Left"
@@ -511,20 +511,30 @@
             Background="{ThemeResource PlayerSurfaceBrush}"
             BorderBrush="{ThemeResource PlayerSurfaceBorderBrush}"
             BorderThickness="1"
-            CornerRadius="6"
+            CornerRadius="{StaticResource OverlayCornerRadius}"
             Padding="4,2,4,2">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="SeekPreviewTransform" />
             </Border.RenderTransform>
-            <TextBlock
-                x:Name="SeekPreviewTimeText"
-                Text="00:00"
-                FontSize="12"
-                FontWeight="Medium"
-                Foreground="{ThemeResource PlayerToastTextBrush}"
-                HorizontalAlignment="Center"
-                Margin="5,1,5,1"
-                Typography.NumeralAlignment="Tabular" />
+            <StackPanel Spacing="1" HorizontalAlignment="Center" Margin="5,1,5,1">
+                <TextBlock
+                    x:Name="SeekPreviewChapterText"
+                    Visibility="Collapsed"
+                    FontSize="12"
+                    Foreground="{ThemeResource PlayerChapterBrush}"
+                    HorizontalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    MaxWidth="260"
+                    MaxLines="1" />
+                <TextBlock
+                    x:Name="SeekPreviewTimeText"
+                    Text="00:00"
+                    FontSize="12"
+                    FontWeight="Medium"
+                    Foreground="{ThemeResource PlayerToastTextBrush}"
+                    HorizontalAlignment="Center"
+                    Typography.NumeralAlignment="Tabular" />
+            </StackPanel>
         </Border>
 
         <!-- Keyboard Shortcuts Overlay (?, matches StatsOverlay card style, no screen dimming) -->

@@ -52,12 +52,40 @@ public static class ChapterListParser
         }
     }
 
+    public static string BuildDisplayTitle(ChapterItem chapter, int index = -1) =>
+        string.IsNullOrWhiteSpace(chapter.Title)
+            ? $"Chapter {(index >= 0 ? index + 1 : 0)}"
+            : chapter.Title.Trim();
+
     public static string BuildLabel(ChapterItem chapter, int index = -1)
     {
         string time = TimeFormatter.Format(chapter.TimeSeconds);
-        return string.IsNullOrWhiteSpace(chapter.Title)
-            ? $"Chapter {(index >= 0 ? index + 1 : 0)}  ({time})"
-            : $"{chapter.Title.Trim()}  ({time})";
+        return $"{BuildDisplayTitle(chapter, index)}  ({time})";
+    }
+
+    public static string? FindTitleAt(IReadOnlyList<ChapterItem> chapters, double positionSeconds)
+    {
+        if (chapters.Count == 0 || !double.IsFinite(positionSeconds) || positionSeconds < 0)
+            return null;
+
+        int bestIndex = -1;
+        double bestTime = -1;
+        const double tolerance = 0.001;
+
+        for (int i = 0; i < chapters.Count; i++)
+        {
+            double time = chapters[i].TimeSeconds;
+            if (!double.IsFinite(time) || time < 0)
+                continue;
+
+            if (time <= positionSeconds + tolerance && time >= bestTime)
+            {
+                bestTime = time;
+                bestIndex = i;
+            }
+        }
+
+        return bestIndex >= 0 ? BuildDisplayTitle(chapters[bestIndex], bestIndex) : null;
     }
 }
 

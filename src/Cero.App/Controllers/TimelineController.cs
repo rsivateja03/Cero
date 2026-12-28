@@ -11,7 +11,7 @@ using Windows.Foundation;
 
 namespace Cero.App.Controllers;
 
-/// <summary>Owns timeline slider, timestamps, mpv-aligned seeking with coalesced keyframe drag-pause, and hover/drag time pill.</summary>
+/// <summary>Owns timeline slider, timestamps, mpv-aligned seeking with coalesced keyframe drag-pause, and hover/drag preview pill.</summary>
 public sealed class TimelineController : IDisposable
 {
     private const string SeekAbsolute = "absolute";
@@ -32,6 +32,7 @@ public sealed class TimelineController : IDisposable
     private readonly TextBlock _durationText;
     private readonly Border _previewCard;
     private readonly TranslateTransform _previewTransform;
+    private readonly TextBlock _previewChapterText;
     private readonly TextBlock _previewTimeText;
     private readonly OsdController _osd;
     private readonly Action _restoreFocus;
@@ -42,8 +43,10 @@ public sealed class TimelineController : IDisposable
     private readonly PointerEventHandler _movedHandler;
     private readonly PointerEventHandler _exitedHandler;
 
+    private IReadOnlyList<ChapterItem> _chapters = [];
     private int _lastElapsedWholeSeconds = -1;
     private int _lastMeasureTextLen = -1;
+    private string _lastMeasureChapterTitle = string.Empty;
     private double _cachedCardWidth;
     private double _cachedCardHeight;
     private bool _isUpdatingFromEngine;
@@ -68,6 +71,7 @@ public sealed class TimelineController : IDisposable
         TextBlock durationText,
         Border previewCard,
         TranslateTransform previewTransform,
+        TextBlock previewChapterText,
         TextBlock previewTimeText,
         OsdController osd,
         Action restoreFocus)
@@ -81,6 +85,7 @@ public sealed class TimelineController : IDisposable
         _durationText = durationText;
         _previewCard = previewCard;
         _previewTransform = previewTransform;
+        _previewChapterText = previewChapterText;
         _previewTimeText = previewTimeText;
         _osd = osd;
         _restoreFocus = restoreFocus;
@@ -100,9 +105,10 @@ public sealed class TimelineController : IDisposable
 
         _engine.TimePosChanged += OnEngineTimePosChanged;
         _engine.DurationChanged += OnEngineDurationChanged;
+        _engine.ChaptersChanged += OnEngineChaptersChanged;
         _engine.PlaybackRestarted += OnEnginePlaybackRestarted;
-        _engine.FileLoaded += OnEngineFileTransition;
-        _engine.FileEnded += OnEngineFileTransition;
+        _engine.FileLoaded += OnEngineFileLoaded;
+        _engine.FileEnded += OnEngineFileEnded;
         _osd.VisibilityChanged += OnOsdVisibilityChanged;
     }
 
@@ -111,6 +117,7 @@ public sealed class TimelineController : IDisposable
     public void Reset()
     {
         ClearSeekAndScrubState();
+        _chapters = [];
         _lastElapsedWholeSeconds = -1;
         _osd.SetScrubbing(false);
         HidePreview();
@@ -129,7 +136,21 @@ public sealed class TimelineController : IDisposable
         }
     }
 
-    private void OnEngineFileTransition()
+    private void OnEngineFileLoaded()
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_disposed)
+                return;
+
+            // Keep _chapters populated here because libmpv emits ChaptersChanged before FileLoaded.
+            ClearSeekAndScrubState();
+            _osd.SetScrubbing(false);
+            HidePreview();
+        });
+    }
+
+    private void OnEngineFileEnded()
     {
         _dispatcher.TryEnqueue(() =>
         {
@@ -137,8 +158,20 @@ public sealed class TimelineController : IDisposable
                 return;
 
             ClearSeekAndScrubState();
+            _chapters = [];
             _osd.SetScrubbing(false);
             HidePreview();
+        });
+    }
+
+    private void OnEngineChaptersChanged(long _, IReadOnlyList<ChapterItem> chapters)
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_disposed)
+                return;
+
+            _chapters = chapters;
         });
     }
 
@@ -377,15 +410,31 @@ public sealed class TimelineController : IDisposable
     private void ShowTimePreview(double fraction, double seconds)
     {
         string text = TimeFormatter.Format(seconds);
+        string chapterTitle = ChapterListParser.FindTitleAt(_chapters, seconds) ?? string.Empty;
+
         _previewTimeText.Text = text;
+        if (chapterTitle.Length > 0)
+        {
+            _previewChapterText.Text = chapterTitle;
+            _previewChapterText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _previewChapterText.Text = string.Empty;
+            _previewChapterText.Visibility = Visibility.Collapsed;
+        }
+
         _previewCard.Visibility = Visibility.Visible;
 
-        if (_lastMeasureTextLen != text.Length || _cachedCardWidth <= 0)
+        if (_lastMeasureTextLen != text.Length ||
+            !string.Equals(_lastMeasureChapterTitle, chapterTitle, StringComparison.Ordinal) ||
+            _cachedCardWidth <= 0)
         {
             _previewCard.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             _cachedCardWidth = _previewCard.DesiredSize.Width;
             _cachedCardHeight = _previewCard.DesiredSize.Height;
             _lastMeasureTextLen = text.Length;
+            _lastMeasureChapterTitle = chapterTitle;
         }
 
         if (_slider.ActualWidth <= 0 || _rootContainer.ActualWidth <= 0)
@@ -409,9 +458,10 @@ public sealed class TimelineController : IDisposable
         ClearSeekAndScrubState();
         _engine.TimePosChanged -= OnEngineTimePosChanged;
         _engine.DurationChanged -= OnEngineDurationChanged;
+        _engine.ChaptersChanged -= OnEngineChaptersChanged;
         _engine.PlaybackRestarted -= OnEnginePlaybackRestarted;
-        _engine.FileLoaded -= OnEngineFileTransition;
-        _engine.FileEnded -= OnEngineFileTransition;
+        _engine.FileLoaded -= OnEngineFileLoaded;
+        _engine.FileEnded -= OnEngineFileEnded;
         _osd.VisibilityChanged -= OnOsdVisibilityChanged;
         _slider.ValueChanged -= OnSliderValueChanged;
         _slider.RemoveHandler(UIElement.PointerPressedEvent, _pressedHandler);

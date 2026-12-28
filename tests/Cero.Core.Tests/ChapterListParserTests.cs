@@ -42,5 +42,23 @@ public sealed class ChapterListParserTests
         Assert.Equal("Opening  (01:35)", ChapterListParser.BuildLabel(new ChapterItem("Opening", 95), 0));
         Assert.Equal("Chapter 3  (1:02:03)", ChapterListParser.BuildLabel(new ChapterItem(null, 3723), 2));
     }
+
+    [Fact]
+    public void FindTitleAt_ReturnsActiveTitledOrNumberedChapter()
+    {
+        ChapterItem[] chapters =
+        [
+            new("Prologue", 0),
+            new("Opening", 90),
+            new(null, 180)
+        ];
+
+        Assert.Null(ChapterListParser.FindTitleAt([], 50));
+        Assert.Null(ChapterListParser.FindTitleAt(chapters, -1));
+        Assert.Equal("Prologue", ChapterListParser.FindTitleAt(chapters, 0));
+        Assert.Equal("Prologue", ChapterListParser.FindTitleAt(chapters, 89.9));
+        Assert.Equal("Opening", ChapterListParser.FindTitleAt(chapters, 90));
+        Assert.Equal("Chapter 3", ChapterListParser.FindTitleAt(chapters, 200));
+    }
 }
 

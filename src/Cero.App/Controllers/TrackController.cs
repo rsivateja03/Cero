@@ -308,10 +308,7 @@ public sealed class TrackController : IDisposable
 
         if (index >= 0 && index < chapters.Count)
         {
-            ChapterItem chapter = chapters[(int)index];
-            _session.CurrentChapterTitle = string.IsNullOrWhiteSpace(chapter.Title)
-                ? $"Chapter {index + 1}"
-                : chapter.Title;
+            _session.CurrentChapterTitle = ChapterListParser.BuildDisplayTitle(chapters[(int)index], (int)index);
         }
         else
         {
