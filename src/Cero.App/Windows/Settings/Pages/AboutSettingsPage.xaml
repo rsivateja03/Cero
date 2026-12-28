@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Cero.App.Windows.Settings.Pages.AboutSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer Style="{StaticResource SettingsPageScrollStyle}">
+        <StackPanel Style="{StaticResource SettingsPageStackStyle}">
+            <TextBlock Text="Backup &amp; Reset" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Full backup"
+                Description="Export or import settings, shortcuts, imported shaders, and fonts (.backup).">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Export" Click="ExportSettings_Click" />
+                    <Button Content="Import" Click="ImportSettings_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock x:Name="BackupStatusText" Style="{StaticResource HintTextStyle}" Visibility="Collapsed" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Reset all settings"
+                Description="Restores default preferences, shortcuts, and custom cards. Imported font and shader files stay on disk.">
+                <Button Content="Reset all…" Click="ResetAllSettings_Click" />
+            </controls:SettingsCard>
+
+            <TextBlock Text="Diagnostics &amp; Version" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                x:Name="AboutVersionCard"
+                HorizontalAlignment="Stretch"
+                Header="Cero"
+                Description="Loading version…">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Open data folder" Click="OpenDataFolder_Click" />
+                    <Button Content="Open log folder" Click="OpenLogFolder_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

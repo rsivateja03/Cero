@@ -33,8 +33,7 @@ public sealed class KeyboardController
     private readonly Action _togglePlaylist;
     private readonly Action _cycleShaders;
     private readonly Action _toggleAlwaysOnTop;
-    private readonly Action _toggleShortcutsOverlay;
-    private readonly Func<bool> _closeShortcutsOverlayIfOpen;
+    private readonly ShortcutsOverlay _shortcutsOverlay;
     private readonly Action _openFile;
     private readonly Action _openSettings;
     private readonly Action _closeWindow;
@@ -55,8 +54,7 @@ public sealed class KeyboardController
         Action togglePlaylist,
         Action cycleShaders,
         Action toggleAlwaysOnTop,
-        Action toggleShortcutsOverlay,
-        Func<bool> closeShortcutsOverlayIfOpen,
+        ShortcutsOverlay shortcutsOverlay,
         Action openFile,
         Action openSettings,
         Action closeWindow)
@@ -73,8 +71,7 @@ public sealed class KeyboardController
         _togglePlaylist = togglePlaylist;
         _cycleShaders = cycleShaders;
         _toggleAlwaysOnTop = toggleAlwaysOnTop;
-        _toggleShortcutsOverlay = toggleShortcutsOverlay;
-        _closeShortcutsOverlayIfOpen = closeShortcutsOverlayIfOpen;
+        _shortcutsOverlay = shortcutsOverlay;
         _openFile = openFile;
         _openSettings = openSettings;
         _closeWindow = closeWindow;
@@ -100,7 +97,7 @@ public sealed class KeyboardController
         {
             if (!ctrl && !shift && !alt)
             {
-                if (_closeShortcutsOverlayIfOpen())
+                if (_shortcutsOverlay.HideIfOpen())
                 {
                     e.Handled = true;
                     return true;
@@ -265,7 +262,7 @@ public sealed class KeyboardController
                 _toggleAlwaysOnTop();
                 break;
             case ShortcutAction.ToggleShortcutsOverlay:
-                _toggleShortcutsOverlay();
+                _shortcutsOverlay.Toggle();
                 break;
             case ShortcutAction.CloseWindow:
                 _closeWindow();

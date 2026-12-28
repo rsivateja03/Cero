@@ -91,9 +91,7 @@ public sealed class PlayerComposer : IDisposable
         Action togglePlaylist,
         Action onShadersChanged,
         Action toggleAlwaysOnTop,
-        Action toggleShortcutsOverlay,
-        Func<bool> closeShortcutsOverlayIfOpen,
-        Func<bool> isShortcutsOverlayOpen,
+        ShortcutsOverlay shortcutsOverlay,
         Action openFile,
         Action openSettings,
         Action restoreFocus)
@@ -140,7 +138,8 @@ public sealed class PlayerComposer : IDisposable
         Cursor = Track(new CursorController(
             videoCursorHost,
             Session,
-            () => Osd.IsHeldOpen || Osd.IsContextMenuOpen || TopBar.IsPointerNearTop || isShortcutsOverlayOpen()));
+            () => Osd.IsHeldOpen || Osd.IsContextMenuOpen || TopBar.IsPointerNearTop || shortcutsOverlay.IsOpen));
+        shortcutsOverlay.Configure(() => preferencesStore.Current, onOpened: Cursor.ForceVisible, onClosed: restoreFocus);
 
         Transport = Track(new TransportController(
             Engine,
@@ -224,8 +223,7 @@ public sealed class PlayerComposer : IDisposable
             togglePlaylist,
             Shaders.Cycle,
             toggleAlwaysOnTop,
-            toggleShortcutsOverlay,
-            closeShortcutsOverlayIfOpen,
+            shortcutsOverlay,
             openFile,
             openSettings,
             closeWindow: window.Close);

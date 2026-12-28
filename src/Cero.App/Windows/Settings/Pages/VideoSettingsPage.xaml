@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Cero.App.Windows.Settings.Pages.VideoSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer Style="{StaticResource SettingsPageScrollStyle}">
+        <StackPanel Style="{StaticResource SettingsPageStackStyle}">
+            <TextBlock Text="Renderer &amp; Quality" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Video renderer"
+                Description="Takes effect on restart. gpu-next is recommended for modern GPUs, HDR, and blurred video edges.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Border x:Name="VideoOutputRestartBadge" Style="{StaticResource RestartBadgeStyle}" Visibility="Collapsed">
+                        <TextBlock Text="Restart required" Style="{StaticResource RestartBadgeTextStyle}" />
+                    </Border>
+                    <ComboBox x:Name="VideoOutputCombo" Width="170">
+                        <ComboBoxItem Content="gpu-next" Tag="GpuNext" />
+                        <ComboBoxItem Content="gpu" Tag="Gpu" />
+                    </ComboBox>
+                    <Button x:Name="VideoOutputReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Quality profile"
+                Description="Takes effect on restart. Default = balanced, Fast = lower GPU load, High quality = sharper scaling &amp; debanding, Low latency = minimal buffering.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Border x:Name="VideoProfileRestartBadge" Style="{StaticResource RestartBadgeStyle}" Visibility="Collapsed">
+                        <TextBlock Text="Restart required" Style="{StaticResource RestartBadgeTextStyle}" />
+                    </Border>
+                    <ComboBox x:Name="VideoProfileCombo" Width="170">
+                        <ComboBoxItem Content="Default" Tag="Default" />
+                        <ComboBoxItem Content="Fast" Tag="Fast" />
+                        <ComboBoxItem Content="High quality" Tag="HighQuality" />
+                        <ComboBoxItem Content="Low latency" Tag="LowLatency" />
+                    </ComboBox>
+                    <Button x:Name="VideoProfileReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Hardware decoding"
+                Description="Use Auto (safe) for normal playback, or Off if a video shows decoding glitches.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox x:Name="HwDecCombo" Width="170">
+                        <ComboBoxItem Content="Auto (safe)" Tag="AutoSafe" />
+                        <ComboBoxItem Content="D3D11VA" Tag="D3D11VA" />
+                        <ComboBoxItem Content="D3D11VA (copy)" Tag="D3D11VACopy" />
+                        <ComboBoxItem Content="Off" Tag="Off" />
+                    </ComboBox>
+                    <Button x:Name="HwDecReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock Text="Framing &amp; Background" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                x:Name="BlurVideoEdgesCard"
+                HorizontalAlignment="Stretch"
+                Header="Blur video edges"
+                Description="Fills black letterbox and pillarbox bars with a blurred copy of the video.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="BlurVideoEdgesToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="BlurVideoEdgesReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="EdgeBlurRadiusCard"
+                HorizontalAlignment="Stretch"
+                Header="Edge blur radius"
+                Description="Controls how soft the blurred bars look. Higher values use slightly more GPU.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="EdgeBlurRadiusSlider" Width="170" Minimum="5" Maximum="50" StepFrequency="5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="EdgeBlurRadiusValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="EdgeBlurRadiusReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock Text="HDR" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="HDR passthrough"
+                Description="Passes HDR color metadata to compatible displays. Works best with gpu-next.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="HdrToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="HdrReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock Text="Motion" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Sync to display refresh rate"
+                Description="Smoothly paces video to match your monitor's refresh rate (display-resample).">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="DisplayResampleToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="DisplayResampleReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="InterpolationCard"
+                HorizontalAlignment="Stretch"
+                Header="Motion interpolation"
+                Description="Blends frames for smoother motion on mismatched refresh rates. Requires display refresh sync.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="InterpolationToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="InterpolationReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock Text="Shaders" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                x:Name="ShaderFilesCard"
+                HorizontalAlignment="Stretch"
+                Header="Imported shaders"
+                Description="Stored in Cero's shader folder. Off by default unless toggled below; stack or cycle in the OSD menu (G).">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ComboBox x:Name="ShaderFilesCombo" Width="190" PlaceholderText="No shaders imported" />
+                    <Button
+                        x:Name="RemoveSelectedShaderButton"
+                        Content="&#xE711;"
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        IsEnabled="False"
+                        ToolTipService.ToolTip="Remove selected shader"
+                        Click="RemoveSelectedShader_Click" />
+                    <Button Content="Browse…" Click="AddShader_Click" />
+                    <Button x:Name="ClearShadersButton" Content="Clear" Click="ClearShaders_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="ShaderDefaultsCard"
+                HorizontalAlignment="Stretch"
+                Header="Apply shaders by default"
+                Description="Choose which imported shaders turn on automatically at the start of every session."
+                Visibility="Collapsed">
+                <StackPanel x:Name="ShaderDefaultsPanel" Spacing="4" HorizontalAlignment="Right" />
+            </controls:SettingsCard>
+
+            <controls:SettingsExpander
+                HorizontalAlignment="Stretch"
+                Margin="0,6,0,0"
+                IsExpanded="False"
+                Header="Advanced"
+                Description="Deinterlacing, HDR peak detection, tone-mapping, and frame smoothing filter.">
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard
+                        HorizontalAlignment="Stretch"
+                        Header="Deinterlacing"
+                        Description="Removes horizontal combing lines in older TV and DVD rips.">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ComboBox x:Name="DeinterlaceCombo" Width="170">
+                                <ComboBoxItem Content="Auto" Tag="Auto" />
+                                <ComboBoxItem Content="On" Tag="On" />
+                                <ComboBoxItem Content="Off" Tag="Off" />
+                            </ComboBox>
+                            <Button x:Name="DeinterlaceReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                        </StackPanel>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard
+                        HorizontalAlignment="Stretch"
+                        Header="Dynamic HDR peak detection"
+                        Description="Auto measures brightness per scene for better HDR mapping; Off uses static metadata.">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ToggleSwitch x:Name="HdrComputePeakToggle" OnContent="Auto" OffContent="Off" MinWidth="0" />
+                            <Button x:Name="HdrComputePeakReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                        </StackPanel>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard
+                        x:Name="ToneMappingCard"
+                        HorizontalAlignment="Stretch"
+                        Header="SDR tone-mapping"
+                        Description="Algorithm used when converting HDR video for SDR displays.">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ComboBox x:Name="ToneMappingCombo" Width="170">
+                                <ComboBoxItem Content="auto" Tag="Auto" />
+                                <ComboBoxItem Content="spline" Tag="Spline" />
+                                <ComboBoxItem Content="bt.2446a" Tag="Bt2446a" />
+                                <ComboBoxItem Content="reinhard" Tag="Reinhard" />
+                                <ComboBoxItem Content="clip" Tag="Clip" />
+                            </ComboBox>
+                            <Button x:Name="ToneMappingReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                        </StackPanel>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard
+                        x:Name="InterpolationFilterCard"
+                        HorizontalAlignment="Stretch"
+                        Header="Smoothing filter"
+                        Description="Temporal filter (tscale) used when blending frames. Oversample reduces judder without heavy smoothing.">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ComboBox x:Name="InterpolationFilterCombo" Width="170">
+                                <ComboBoxItem Content="oversample" Tag="Oversample" />
+                                <ComboBoxItem Content="mitchell" Tag="Mitchell" />
+                                <ComboBoxItem Content="linear" Tag="Linear" />
+                                <ComboBoxItem Content="catmull_rom" Tag="CatmullRom" />
+                                <ComboBoxItem Content="robidoux" Tag="Robidoux" />
+                                <ComboBoxItem Content="gaussian" Tag="Gaussian" />
+                            </ComboBox>
+                            <Button x:Name="InterpolationFilterReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                        </StackPanel>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

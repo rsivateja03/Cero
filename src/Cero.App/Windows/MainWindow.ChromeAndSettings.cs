@@ -65,33 +65,6 @@ public sealed partial class MainWindow
         RestoreKeyboardFocus();
     }
 
-    private void ToggleShortcutsOverlay()
-    {
-        if (_isShortcutsOverlayOpen)
-        {
-            CloseShortcutsOverlayIfOpen();
-            return;
-        }
-
-        _isShortcutsOverlayOpen = true;
-        _composer.Cursor.ForceVisible();
-        ShortcutOverlayBuilder.Populate(ShortcutsOverlayLeft, ShortcutsOverlayRight, Program.PreferencesStore.Current);
-        ShortcutsOverlayCard.IsHitTestVisible = true;
-        ShortcutsOverlayCard.Opacity = 1;
-    }
-
-    private bool CloseShortcutsOverlayIfOpen()
-    {
-        if (!_isShortcutsOverlayOpen)
-            return false;
-
-        _isShortcutsOverlayOpen = false;
-        ShortcutsOverlayCard.IsHitTestVisible = false;
-        ShortcutsOverlayCard.Opacity = 0;
-        RestoreKeyboardFocus();
-        return true;
-    }
-
     private void ApplyOsdButtonVisibility(Preferences prefs)
     {
         Visibility seekVis = prefs.ShowSeekButtons ? Visibility.Visible : Visibility.Collapsed;

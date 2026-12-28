@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Cero.App.Windows.Settings.Pages.SubtitlesSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer Style="{StaticResource SettingsPageScrollStyle}">
+        <StackPanel Style="{StaticResource SettingsPageStackStyle}">
+            <TextBlock Text="Selection &amp; Timing" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Subtitles on by default"
+                Description="Turn subtitles on automatically when a file opens.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="SubsOnToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="SubsOnReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="SubLangExceptionsCard"
+                HorizontalAlignment="Stretch"
+                Header="Audio language exceptions"
+                Description="Comma-separated ISO codes (e.g. jpn, kor or eng) that flip the default subtitle setting.">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon
+                        x:Name="SubLangStatusGlyph"
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="13"
+                        Width="18"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed" />
+                    <TextBox
+                        x:Name="SubLangExceptionsBox"
+                        Width="170"
+                        PlaceholderText="e.g. jpn, kor"
+                        VerticalAlignment="Center" />
+                    <Button x:Name="SubLangApplyButton" Style="{StaticResource SettingsApplyButtonStyle}" IsEnabled="False" />
+                    <Button x:Name="SubLangExceptionsReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="UpdateSubsOnAudioChangeCard"
+                HorizontalAlignment="Stretch"
+                Header="Update subtitles on audio switch"
+                Description="Re-applies the audio language exception rule when switching audio tracks mid-video."
+                Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="UpdateSubsOnAudioChangeToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="UpdateSubsOnAudioChangeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Subtitle delay step"
+                Description="Milliseconds shifted per subtitle delay shortcut press.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox x:Name="SubDelayStepCombo" Width="170">
+                        <ComboBoxItem Content="10 ms" Tag="10" />
+                        <ComboBoxItem Content="25 ms" Tag="25" />
+                        <ComboBoxItem Content="50 ms" Tag="50" />
+                        <ComboBoxItem Content="100 ms" Tag="100" />
+                        <ComboBoxItem Content="250 ms" Tag="250" />
+                        <ComboBoxItem Content="500 ms" Tag="500" />
+                    </ComboBox>
+                    <Button x:Name="SubDelayStepReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock Text="Appearance" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Font family"
+                Description="Applies to plain subtitles (SRT/VTT). Restart the player after adding or removing custom fonts.">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border x:Name="SubFontRestartBadge" Style="{StaticResource RestartBadgeStyle}" Visibility="Collapsed">
+                        <TextBlock Text="Restart required" Style="{StaticResource RestartBadgeTextStyle}" />
+                    </Border>
+                    <ComboBox x:Name="SubFontCombo" Width="170">
+                        <ComboBoxItem Content="Segoe UI" />
+                        <ComboBoxItem Content="Arial" />
+                        <ComboBoxItem Content="Calibri" />
+                        <ComboBoxItem Content="Consolas" />
+                    </ComboBox>
+                    <Button
+                        x:Name="RemoveSubFontButton"
+                        Content="&#xE711;"
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        IsEnabled="False"
+                        ToolTipService.ToolTip="Remove imported custom font"
+                        Click="RemoveSubFont_Click" />
+                    <Button Content="Browse…" ToolTipService.ToolTip="Import a custom font file into Cero" Click="BrowseSubFont_Click" />
+                    <Button x:Name="SubFontReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock x:Name="SubFontStatusText" Style="{StaticResource HintTextStyle}" Visibility="Collapsed" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Color"
+                Description="Pick a preset or choose any custom color and opacity.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="SubColorButton" MinWidth="170" HorizontalContentAlignment="Left" Padding="10,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border
+                                x:Name="SubColorSwatch"
+                                Width="18"
+                                Height="18"
+                                CornerRadius="4"
+                                BorderThickness="1"
+                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                            <TextBlock x:Name="SubColorLabel" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout x:Name="SubColorFlyout" Placement="BottomEdgeAlignedRight">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="Presets" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Tag="#FFFFFFFF" ToolTipService.ToolTip="White (#FFFFFFFF)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                            <Border Width="26" Height="22" CornerRadius="4" Background="#FFFFFFFF" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        </Button>
+                                        <Button Tag="#FFFFE066" ToolTipService.ToolTip="Warm yellow (#FFFFE066)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                            <Border Width="26" Height="22" CornerRadius="4" Background="#FFFFE066" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        </Button>
+                                        <Button Tag="#FF80E5FF" ToolTipService.ToolTip="Soft cyan (#FF80E5FF)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                            <Border Width="26" Height="22" CornerRadius="4" Background="#FF80E5FF" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        </Button>
+                                        <Button Tag="#FFCCCCCC" ToolTipService.ToolTip="Light gray (#FFCCCCCC)" Padding="3" CornerRadius="6" Click="SubColorPreset_Click">
+                                            <Border Width="26" Height="22" CornerRadius="4" Background="#FFCCCCCC" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        </Button>
+                                    </StackPanel>
+                                    <ColorPicker
+                                        x:Name="SubColorPicker"
+                                        IsAlphaEnabled="True"
+                                        IsAlphaTextInputVisible="True"
+                                        IsHexInputVisible="True"
+                                        IsColorChannelTextInputVisible="True"
+                                        IsMoreButtonVisible="False"
+                                        ColorChanged="SubColorPicker_ColorChanged" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="SubColorReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Font size">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="SubSizeSlider" Width="170" Minimum="20" Maximum="80" StepFrequency="1" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SubSizeValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="SubSizeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Border size">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="SubBorderSlider" Width="170" Minimum="0" Maximum="6" StepFrequency="0.5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SubBorderValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="SubBorderReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Blur"
+                Description="Applies Gaussian blur to the subtitle border (or text when border is 0).">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="SubBlurSlider" Width="170" Minimum="0" Maximum="10" StepFrequency="0.5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SubBlurValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="SubBlurReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Shadow offset"
+                Description="Distance of the drop shadow behind subtitle text.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="SubShadowSlider" Width="170" Minimum="0" Maximum="6" StepFrequency="0.5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SubShadowValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="SubShadowReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Vertical position"
+                Description="Move subtitles between the bottom and top of the video.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <StackPanel Width="228" Spacing="2" VerticalAlignment="Center">
+                        <Slider
+                            x:Name="SubPosSlider"
+                            Width="228"
+                            Minimum="0"
+                            Maximum="100"
+                            StepFrequency="1"
+                            IsThumbToolTipEnabled="False" />
+                        <Grid>
+                            <TextBlock
+                                Text="Bottom"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                HorizontalAlignment="Left" />
+                            <TextBlock
+                                Text="Top"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                    <Button x:Name="SubPosReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

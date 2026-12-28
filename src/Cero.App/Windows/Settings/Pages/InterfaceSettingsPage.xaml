@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Cero.App.Windows.Settings.Pages.InterfaceSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer Style="{StaticResource SettingsPageScrollStyle}">
+        <StackPanel Style="{StaticResource SettingsPageStackStyle}">
+            <TextBlock Text="OSD Style" Style="{StaticResource SectionHeadingStyle}" Margin="2,0,0,2" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="OSD style"
+                Description="Switch between edge gradients, solid edge-to-edge panels, or floating rounded pills.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox x:Name="OsdLayoutCombo" Width="170">
+                        <ComboBoxItem Content="Edge gradient" Tag="EdgeGradient" />
+                        <ComboBoxItem Content="Solid panel" Tag="SolidPanel" />
+                        <ComboBoxItem Content="Floating pill" Tag="FloatingPill" />
+                    </ComboBox>
+                    <Button x:Name="OsdLayoutReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="EdgeGradientOpacityCard"
+                HorizontalAlignment="Stretch"
+                Header="Gradient darkness"
+                Description="How dark the top and bottom edge gradients get (40%–90%).">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="EdgeGradientOpacitySlider" Width="170" Minimum="40" Maximum="90" StepFrequency="5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="EdgeGradientOpacityValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="EdgeGradientOpacityReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="PanelSurfaceOpacityCard"
+                HorizontalAlignment="Stretch"
+                Header="Panel opacity"
+                Description="Background opacity of Solid panel and Floating pill bars (50%–92%).">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="PanelSurfaceOpacitySlider" Width="170" Minimum="50" Maximum="92" StepFrequency="2" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PanelSurfaceOpacityValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="PanelSurfaceOpacityReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="FloatingPillLengthCard"
+                HorizontalAlignment="Stretch"
+                Header="Floating pill length"
+                Description="Width of the floating control bar relative to the window (50%–100%).">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="FloatingPillLengthSlider" Width="170" Minimum="50" Maximum="100" StepFrequency="5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FloatingPillLengthValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="FloatingPillLengthReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Icon style"
+                Description="Choose Fluent outlined or solid icons for player controls, toasts, and the stats overlay.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox x:Name="IconStyleCombo" Width="170">
+                        <ComboBoxItem Content="Outlined" Tag="Outlined" />
+                        <ComboBoxItem Content="Solid" Tag="Solid" />
+                    </ComboBox>
+                    <Button x:Name="IconStyleReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Show chapter below title"
+                Description="Display the current chapter name underneath the OSD title.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="ShowChapterToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="ShowChapterReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <TextBlock Text="Controls &amp; Visibility" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Keep controls on pause"
+                Description="Keep the bottom controls visible while playback is paused.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="KeepOsdOnPauseToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="KeepOsdOnPauseReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Controls hide delay"
+                Description="Seconds of inactivity before the OSD and top bar auto-hide.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="OsdDelaySlider" Width="170" Minimum="1" Maximum="8" StepFrequency="0.5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="OsdDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="OsdDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <Border Style="{StaticResource ChipGroupCardStyle}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="Visible OSD buttons" Style="{StaticResource ChipGroupHeaderStyle}" />
+                            <TextBlock Text="Play / Pause, Previous, Next, and Settings are always visible." Style="{StaticResource HintTextStyle}" />
+                        </StackPanel>
+                        <Button x:Name="OsdButtonsReset" Grid.Column="1" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton x:Name="ChipSeek" Content="Seek" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipVolume" Content="Volume" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipAudio" Content="Audio" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipAudioDevice" Content="Audio device" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipSub" Content="Subtitles" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton x:Name="ChipChapter" Content="Chapters" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipPlaylist" Content="Playlist" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipSpeed" Content="Speed" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipScreenshot" Content="Screenshot" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton x:Name="ChipShaders" Content="Shaders" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipStats" Content="Stats" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipAlwaysOnTop" Content="Always on top" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Overlays &amp; Cursor" Style="{StaticResource SectionHeadingStyle}" />
+
+            <controls:SettingsCard
+                x:Name="CursorDelayCard"
+                HorizontalAlignment="Stretch"
+                Header="Cursor hide delay"
+                Description="Seconds of stillness before the cursor hides during playback.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="CursorDelaySlider" Width="170" Minimum="0.5" Maximum="8" StepFrequency="0.5" VerticalAlignment="Center" />
+                    <TextBlock x:Name="CursorDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="CursorDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Toast hide delay"
+                Description="How long toast notifications stay visible before fading out.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="ToastDelaySlider" Width="170" Minimum="0.5" Maximum="5" StepFrequency="0.1" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ToastDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="ToastDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Stats overlay mode (I)"
+                Description="Toggle keeps the stats overlay open until pressed again; Auto-hide closes it automatically.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <RadioButtons x:Name="StatsModeRadios" MaxColumns="2" VerticalAlignment="Center">
+                        <RadioButton Content="Toggle" />
+                        <RadioButton Content="Auto-hide" />
+                    </RadioButtons>
+                    <Button x:Name="StatsModeReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Name="StatsDelayCard"
+                HorizontalAlignment="Stretch"
+                Header="Stats hide delay"
+                Description="Seconds before the stats overlay auto-hides.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="StatsDelaySlider" Width="170" Minimum="3" Maximum="30" StepFrequency="1" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatsDelayValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Button x:Name="StatsDelayReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

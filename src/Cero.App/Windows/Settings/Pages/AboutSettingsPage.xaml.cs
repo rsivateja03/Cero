@@ -7,16 +7,32 @@ using Microsoft.Windows.Storage.Pickers;
 using Cero.Core.Diagnostics;
 using Cero.Core.Persistence;
 using Cero.Core.Preferences;
-using Cero.Platform;
 
-namespace Cero.App.Windows;
+namespace Cero.App.Windows.Settings.Pages;
 
-/// <summary>Backup/restore, reset all, diagnostics folders, and multi-window reload controls for SettingsWindow.</summary>
-public sealed partial class SettingsWindow
+public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
 {
+    private SettingsPageContext? _ctx;
+
+    public AboutSettingsPage()
+    {
+        InitializeComponent();
+    }
+
+    internal void Initialize(SettingsPageContext ctx)
+    {
+        _ctx = ctx;
+        AboutVersionCard.Description = $"Version {GetAppDisplayVersion()}";
+    }
+
+    public void Refresh(Preferences p) { }
+    public void UpdateResetButtons(Preferences p) { }
+    public void UpdateConditionalCards(Preferences p, bool animate) { }
+    public void UpdateSliderLabels() { }
+
     private static string GetAppDisplayVersion()
     {
-        Assembly assembly = typeof(SettingsWindow).Assembly;
+        Assembly assembly = typeof(AboutSettingsPage).Assembly;
         string? info = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         if (!string.IsNullOrWhiteSpace(info))
         {
@@ -29,7 +45,7 @@ public sealed partial class SettingsWindow
 
     private async void ResetAllSettings_Click(object sender, RoutedEventArgs e)
     {
-        if (_isClosed)
+        if (_ctx is not { } ctx || ctx.IsClosed())
             return;
 
         try
@@ -41,17 +57,17 @@ public sealed partial class SettingsWindow
                 PrimaryButtonText = "Reset all",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
-                XamlRoot = Content.XamlRoot
+                XamlRoot = ctx.GetXamlRoot()
             };
 
             ContentDialogResult choice = await dialog.ShowAsync();
-            if (choice != ContentDialogResult.Primary || _isClosed)
+            if (choice != ContentDialogResult.Primary || ctx.IsClosed())
                 return;
 
-            Preferences next = _store.Update(p => new Preferences { ShaderPaths = p.ShaderPaths });
-            _lastLocalSnapshot = next;
-            Refresh(next);
-            BuildShortcutRows();
+            Preferences next = ctx.Store.Update(p => new Preferences { ShaderPaths = p.ShaderPaths });
+            ctx.RecordLocalSnapshot(next);
+            ctx.RefreshAll(next);
+            ctx.RebuildShortcuts();
             SetBackupStatus("All settings and shortcuts were reset to defaults.");
         }
         catch (Exception ex)
@@ -88,19 +104,22 @@ public sealed partial class SettingsWindow
 
     private async void ExportSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (_ctx is not { } ctx)
+            return;
+
         try
         {
-            var picker = new FileSavePicker(AppWindow.Id) { SuggestedFileName = $"Cero-Backup-{DateTime.Now:yyyy-MM-dd}" };
+            var picker = new FileSavePicker(ctx.OwnerWindowId) { SuggestedFileName = $"Cero-Backup-{DateTime.Now:yyyy-MM-dd}" };
             picker.FileTypeChoices.Add("Cero backup", [BackupArchive.FileExtension]);
 
             PickFileResult? file = await picker.PickSaveFileAsync();
-            if (file is null || string.IsNullOrWhiteSpace(file.Path) || _isClosed)
+            if (file is null || string.IsNullOrWhiteSpace(file.Path) || ctx.IsClosed())
                 return;
 
             string appVersion = GetAppDisplayVersion();
-            string settingsJson = _store.ExportJson();
+            string settingsJson = ctx.Store.ExportJson();
             BackupArchive.Export(file.Path, settingsJson, AppPaths.ShadersDirectory, AppPaths.FontsDirectory, appVersion);
-            if (_isClosed)
+            if (ctx.IsClosed())
                 return;
 
             SetBackupStatus($"Backup exported to {Path.GetFileName(file.Path)}.");
@@ -114,13 +133,16 @@ public sealed partial class SettingsWindow
 
     private async void ImportSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (_ctx is not { } ctx)
+            return;
+
         try
         {
-            var picker = new FileOpenPicker(AppWindow.Id);
+            var picker = new FileOpenPicker(ctx.OwnerWindowId);
             picker.FileTypeFilter.Add(BackupArchive.FileExtension);
 
             PickFileResult? file = await picker.PickSingleFileAsync();
-            if (file is null || string.IsNullOrWhiteSpace(file.Path) || _isClosed)
+            if (file is null || string.IsNullOrWhiteSpace(file.Path) || ctx.IsClosed())
                 return;
 
             if (!BackupArchive.TryInspect(file.Path, out BackupPreview? preview, out string error) || preview is null)
@@ -159,14 +181,14 @@ public sealed partial class SettingsWindow
                 PrimaryButtonText = "Import & merge",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
-                XamlRoot = Content.XamlRoot
+                XamlRoot = ctx.GetXamlRoot()
             };
 
             ContentDialogResult choice = await dialog.ShowAsync();
-            if (choice != ContentDialogResult.Primary || _isClosed)
+            if (choice != ContentDialogResult.Primary || ctx.IsClosed())
                 return;
 
-            BackupImportResult result = BackupArchive.ImportMerge(preview, _store, AppPaths.ShadersDirectory, AppPaths.FontsDirectory);
+            BackupImportResult result = BackupArchive.ImportMerge(preview, ctx.Store, AppPaths.ShadersDirectory, AppPaths.FontsDirectory);
             if (!result.Succeeded)
             {
                 SetBackupStatus($"Import failed: {result.Error}");
@@ -174,10 +196,10 @@ public sealed partial class SettingsWindow
             }
 
             if (result.FontsImported > 0)
-                _lastFontChangeUtcTicks = DateTime.UtcNow.Ticks;
+                ctx.NotifyFontsChanged();
 
-            Refresh(_store.Current);
-            BuildShortcutRows();
+            ctx.RefreshAll(ctx.Store.Current);
+            ctx.RebuildShortcuts();
             SetBackupStatus(
                 $"Imported backup ({result.ShadersImported} shader(s), {result.FontsImported} font(s), {result.MissingSettingsDefaulted} defaulted, {result.DeprecatedSettingsIgnored} ignored).");
         }
@@ -194,104 +216,6 @@ public sealed partial class SettingsWindow
         BackupStatusText.Visibility = string.IsNullOrWhiteSpace(message)
             ? Visibility.Collapsed
             : Visibility.Visible;
-    }
-
-    private async void ReloadPlayer_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isClosed || _confirmingReload)
-            return;
-
-        bool onlyOutdated = ReferenceEquals(sender, NavReloadAccentButton);
-        IReadOnlyList<PlayerStatus> players = await Task.Run(_getPlayerStatuses);
-        if (_isClosed || players.Count == 0)
-            return;
-
-        _cachedPlayerStatuses = players;
-
-        Preferences prefs = _store.Current;
-        int[] targetPids = onlyOutdated
-            ? GetOutdatedPids(players, prefs)
-            : players.Select(pl => pl.Pid).ToArray();
-
-        if (targetPids.Length == 0)
-            return;
-
-        if (players.Count <= 1)
-        {
-            TriggerReload(targetPids);
-            return;
-        }
-
-        _confirmingReload = true;
-        try
-        {
-            string message = onlyOutdated
-                ? $"{targetPids.Length} of {players.Count} open Cero windows need a reload to apply your changes. Reload them at their current timestamps and pause states?"
-                : $"{players.Count} Cero windows are currently open. Reload all windows at their current timestamps and pause states?";
-
-            var dialog = new ContentDialog
-            {
-                Title = "Reload Cero",
-                Content = message,
-                PrimaryButtonText = onlyOutdated ? "Reload outdated" : "Reload all",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = Content.XamlRoot
-            };
-
-            ContentDialogResult result = await dialog.ShowAsync();
-            if (_isClosed || result != ContentDialogResult.Primary)
-                return;
-
-            TriggerReload(targetPids);
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error(nameof(SettingsWindow), "Reload confirmation dialog failed", ex);
-        }
-        finally
-        {
-            _confirmingReload = false;
-        }
-    }
-
-    private void TriggerReload(IReadOnlyList<int> targetPids)
-    {
-        _store.Flush();
-        _resumeStore.Flush();
-        _requestReloadPids(targetPids);
-        ScheduleStatusRefresh();
-    }
-
-    private void ScheduleStatusRefresh()
-    {
-        if (_statusRefreshTimer is not null)
-            _statusRefreshTimer.Stop();
-
-        _statusRefreshTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1800) };
-        _statusRefreshTimer.Tick -= OnStatusRefreshTick;
-        _statusRefreshTimer.Tick += OnStatusRefreshTick;
-        _statusRefreshTimer.Start();
-    }
-
-    private void OnStatusRefreshTick(object? sender, object e)
-    {
-        if (_statusRefreshTimer is not null)
-            _statusRefreshTimer.Stop();
-
-        if (!_isClosed)
-            RefreshRestartIndicatorsAsync(_store.Current);
-    }
-
-    private int[] GetOutdatedPids(IReadOnlyList<PlayerStatus> players, Preferences p)
-    {
-        return players
-            .Where(pl =>
-                pl.VideoOutput != p.VideoOutput ||
-                pl.VideoProfile != p.VideoProfile ||
-                (_lastFontChangeUtcTicks > 0 && pl.StartedUtcTicks < _lastFontChangeUtcTicks))
-            .Select(pl => pl.Pid)
-            .ToArray();
     }
 }
 

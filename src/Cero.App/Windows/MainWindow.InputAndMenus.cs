@@ -30,7 +30,7 @@ public sealed partial class MainWindow
 
     private void VideoSwapChainPanel_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (!_composer.Session.HasMedia || _isShortcutsOverlayOpen)
+        if (!_composer.Session.HasMedia || ShortcutsOverlay.IsOpen)
             return;
 
         switch (Program.PreferencesStore.Current.DoubleClickAction)
@@ -53,12 +53,12 @@ public sealed partial class MainWindow
                 e.Handled = true;
                 break;
             case ClickGestureAction.PlayPause:
-                if (_composer.Session.HasMedia && !_isShortcutsOverlayOpen)
+                if (_composer.Session.HasMedia && !ShortcutsOverlay.IsOpen)
                     _composer.Transport.TogglePlayPause();
                 e.Handled = true;
                 break;
             case ClickGestureAction.Fullscreen:
-                if (_composer.Session.HasMedia && !_isShortcutsOverlayOpen)
+                if (_composer.Session.HasMedia && !ShortcutsOverlay.IsOpen)
                     _composer.Chrome.ToggleFullscreen();
                 e.Handled = true;
                 break;
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
 
     private void RootGrid_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (!_composer.Session.HasMedia || _isShortcutsOverlayOpen)
+        if (!_composer.Session.HasMedia || ShortcutsOverlay.IsOpen)
             return;
 
         if (e.OriginalSource is DependencyObject src && IsInsideFlyoutOrOverlay(src))
@@ -88,7 +88,7 @@ public sealed partial class MainWindow
 
     private void RootGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!_composer.Session.HasMedia || _isShortcutsOverlayOpen)
+        if (!_composer.Session.HasMedia || ShortcutsOverlay.IsOpen)
             return;
 
         if (!e.GetCurrentPoint(RootGrid).Properties.IsMiddleButtonPressed)
@@ -448,7 +448,7 @@ public sealed partial class MainWindow
             },
             ToggleAlwaysOnTop: ToggleAlwaysOnTop,
             ToggleFullscreen: _composer.Chrome.ToggleFullscreen,
-            ToggleShortcutsOverlay: ToggleShortcutsOverlay,
+            ToggleShortcutsOverlay: ShortcutsOverlay.Toggle,
             OpenFile: OpenFileDialog,
             OpenSettings: () => OpenSettings(),
             CloseWindow: Close);

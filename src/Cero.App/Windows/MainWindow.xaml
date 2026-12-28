@@ -538,52 +538,6 @@
         </Border>
 
         <!-- Keyboard Shortcuts Overlay (?, matches StatsOverlay card style, no screen dimming) -->
-        <Border
-            x:Name="ShortcutsOverlayCard"
-            Style="{StaticResource PlayerStatsBorderStyle}"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            MaxWidth="620"
-            MaxHeight="540"
-            Margin="16,56,16,16"
-            IsHitTestVisible="False"
-            Opacity="0">
-            <Border.OpacityTransition>
-                <ScalarTransition Duration="0:0:0.15" />
-            </Border.OpacityTransition>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsTabStop="False">
-                <StackPanel Spacing="8">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Grid.Column="0"
-                            Text="Keyboard Shortcuts"
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource PlayerStatsValueBrush}"
-                            VerticalAlignment="Center" />
-                        <TextBlock
-                            Grid.Column="1"
-                            Text="Press ? or Esc to close"
-                            FontSize="10"
-                            FontWeight="SemiBold"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Foreground="{ThemeResource PlayerStatsLabelBrush}" />
-                    </Grid>
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="260" />
-                            <ColumnDefinition Width="260" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel x:Name="ShortcutsOverlayLeft" Grid.Column="0" Spacing="8" />
-                        <StackPanel x:Name="ShortcutsOverlayRight" Grid.Column="1" Spacing="8" />
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
+        <controls:ShortcutsOverlay x:Name="ShortcutsOverlay" />
     </Grid>
 </Window>

@@ -59,7 +59,6 @@ public sealed partial class MainWindow : Window
     private bool _isPanelLoaded;
     private bool _isReloading;
     private bool _isClosing;
-    private bool _isShortcutsOverlayOpen;
     private bool _isWindowActive = true;
 
     public MainWindow(string? initialFilePath)
@@ -128,9 +127,7 @@ public sealed partial class MainWindow : Window
             togglePlaylist: TogglePlaylistFlyout,
             onShadersChanged: UpdateOsdActiveIndicators,
             toggleAlwaysOnTop: ToggleAlwaysOnTop,
-            toggleShortcutsOverlay: ToggleShortcutsOverlay,
-            closeShortcutsOverlayIfOpen: CloseShortcutsOverlayIfOpen,
-            isShortcutsOverlayOpen: () => _isShortcutsOverlayOpen,
+            shortcutsOverlay: ShortcutsOverlay,
             openFile: OpenFileDialog,
             openSettings: () => OpenSettings(),
             restoreFocus: RestoreKeyboardFocus);

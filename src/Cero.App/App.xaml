@@ -9,6 +9,7 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Themes/PlayerStyles.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/FluentIcons.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/SettingsStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <!-- Ensures MenuFlyoutSubItem submenus inherit the same surface brush and drop WinUI's opaque acrylic backdrop -->
             <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource PlayerMenuFlyoutPresenterStyle}" />

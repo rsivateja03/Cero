@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Cero.App.Windows.Settings.Pages.ShortcutsSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Style="{StaticResource SettingsPageScrollStyle}">
+        <StackPanel Style="{StaticResource SettingsPageStackStyle}" Spacing="10">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock
+                        Text="Click any keycap to rebind, swap conflicts, or clear. Create custom cards to organize actions or add mpv commands."
+                        Style="{StaticResource HintTextStyle}" />
+                    <TextBlock x:Name="ShortcutStatusText" Style="{StaticResource HintTextStyle}" Visibility="Collapsed" />
+                </StackPanel>
+
+                <Button
+                    x:Name="CommandRefButton"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    ToolTipService.ToolTip="View allowed and blocked mpv commands"
+                    Click="CommandRef_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE946;" FontSize="12" />
+                        <TextBlock Text="Commands" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    x:Name="NewShortcutCardButton"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Click="NewShortcutCard_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="New card" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    x:Name="ResetShortcutsButton"
+                    Grid.Column="3"
+                    VerticalAlignment="Center"
+                    ToolTipService.ToolTip="Reset built-in shortcuts to defaults (keeps custom cards)"
+                    Click="ResetShortcuts_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE7A7;" FontSize="12" />
+                        <TextBlock Text="Reset defaults" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid x:Name="ShortcutsGrid" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="ShortcutsLeftColumn" Grid.Column="0" Spacing="12" />
+                <StackPanel x:Name="ShortcutsRightColumn" Grid.Column="1" Spacing="12" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+
