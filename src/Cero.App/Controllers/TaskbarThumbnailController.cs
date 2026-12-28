@@ -102,7 +102,9 @@ public sealed class TaskbarThumbnailController : IDisposable
             Mask = TaskbarNative.ThbIcon | TaskbarNative.ThbTooltip | TaskbarNative.ThbFlags,
             Id = IdPrevious,
             Icon = _prevIcon,
-            Flags = hasMedia && _session.CanPrevious ? TaskbarNative.ThbfEnabled : TaskbarNative.ThbfDisabled
+            Flags = !hasMedia
+                ? TaskbarNative.ThbfHidden
+                : _session.CanPrevious ? TaskbarNative.ThbfEnabled : TaskbarNative.ThbfDisabled
         };
         TaskbarNative.SetTooltip(ref prev, "Previous");
 
@@ -111,7 +113,7 @@ public sealed class TaskbarThumbnailController : IDisposable
             Mask = TaskbarNative.ThbIcon | TaskbarNative.ThbTooltip | TaskbarNative.ThbFlags,
             Id = IdPlayPause,
             Icon = isPaused || !hasMedia ? _playIcon : _pauseIcon,
-            Flags = hasMedia ? TaskbarNative.ThbfEnabled : TaskbarNative.ThbfDisabled
+            Flags = hasMedia ? TaskbarNative.ThbfEnabled : TaskbarNative.ThbfHidden
         };
         TaskbarNative.SetTooltip(ref playPause, isPaused || !hasMedia ? "Play" : "Pause");
 
@@ -120,7 +122,9 @@ public sealed class TaskbarThumbnailController : IDisposable
             Mask = TaskbarNative.ThbIcon | TaskbarNative.ThbTooltip | TaskbarNative.ThbFlags,
             Id = IdNext,
             Icon = _nextIcon,
-            Flags = hasMedia && _session.CanNext ? TaskbarNative.ThbfEnabled : TaskbarNative.ThbfDisabled
+            Flags = !hasMedia
+                ? TaskbarNative.ThbfHidden
+                : _session.CanNext ? TaskbarNative.ThbfEnabled : TaskbarNative.ThbfDisabled
         };
         TaskbarNative.SetTooltip(ref next, "Next");
 

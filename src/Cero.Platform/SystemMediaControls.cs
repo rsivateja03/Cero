@@ -42,10 +42,10 @@ public sealed class SystemMediaControls : IDisposable
             }
 
             _smtc = MarshalInspectable<SystemMediaTransportControls>.FromAbi(abiPtr);
-            _smtc.IsEnabled = true;
-            _smtc.IsPlayEnabled = true;
-            _smtc.IsPauseEnabled = true;
-            _smtc.IsStopEnabled = true;
+            _smtc.IsEnabled = false;
+            _smtc.IsPlayEnabled = false;
+            _smtc.IsPauseEnabled = false;
+            _smtc.IsStopEnabled = false;
             _smtc.PlaybackStatus = MediaPlaybackStatus.Closed;
             _smtc.ButtonPressed += OnButtonPressed;
         }
@@ -67,6 +67,10 @@ public sealed class SystemMediaControls : IDisposable
             if (_smtc is null || _disposed)
                 return;
 
+            _smtc.IsEnabled = hasMedia;
+            _smtc.IsPlayEnabled = hasMedia;
+            _smtc.IsPauseEnabled = hasMedia;
+            _smtc.IsStopEnabled = hasMedia;
             _smtc.PlaybackStatus = !hasMedia
                 ? MediaPlaybackStatus.Closed
                 : isPaused ? MediaPlaybackStatus.Paused : MediaPlaybackStatus.Playing;
@@ -99,6 +103,10 @@ public sealed class SystemMediaControls : IDisposable
             updater.Type = MediaPlaybackType.Video;
             updater.Update();
 
+            _smtc.IsEnabled = false;
+            _smtc.IsPlayEnabled = false;
+            _smtc.IsPauseEnabled = false;
+            _smtc.IsStopEnabled = false;
             _smtc.PlaybackStatus = MediaPlaybackStatus.Closed;
             previous = _activeThumbnail;
             _activeThumbnail = null;

@@ -22,6 +22,7 @@ public static unsafe partial class TaskbarNative
     public const uint ThbFlags = 0x8;
     public const uint ThbfEnabled = 0x0;
     public const uint ThbfDisabled = 0x1;
+    public const uint ThbfHidden = 0x8;
     public const uint ThbnClicked = 0x1800;
     public const uint WmCommand = 0x0111;
 
