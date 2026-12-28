@@ -79,5 +79,23 @@ public sealed class BackupArchiveTests : IDisposable
         Assert.False(BackupArchive.TryInspect(archivePath, out _, out string err));
         Assert.Contains("unsafe", err, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public void TryInspect_RejectsUnsupportedFormatVersion(int formatVersion)
+    {
+        string archivePath = Path.Combine(_tempDir, $"bad-ver-{formatVersion}.backup");
+        using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            using (var sw = new StreamWriter(zip.CreateEntry("manifest.json").Open()))
+                sw.Write($"{{\"FormatVersion\":{formatVersion},\"AppVersion\":\"9.0.0\",\"CreatedUtc\":\"2026-12-28T00:00:00Z\",\"ShaderCount\":0,\"FontCount\":0}}");
+            using (var sw = new StreamWriter(zip.CreateEntry("settings.json").Open()))
+                sw.Write("{\"SeekStepSeconds\":5}");
+        }
+
+        Assert.False(BackupArchive.TryInspect(archivePath, out _, out string err));
+        Assert.Contains("format version", err, StringComparison.OrdinalIgnoreCase);
+    }
 }
 

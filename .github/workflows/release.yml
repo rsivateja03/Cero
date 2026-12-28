@@ -37,11 +37,15 @@ jobs:
           } else {
             $version = "${{ github.ref_name }}".TrimStart('v')
           }
-          if ($version -notmatch '^\d+\.\d+\.\d+$') {
-            throw "Invalid version '$version'. Expected x.y.z (e.g. 1.0.0)."
+          if ($version -notmatch '^(?<base>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid version '$version'. Expected x.y.z or x.y.z-prerelease (e.g. 1.0.0 or 1.1.0-beta.1)."
           }
+          $baseVersion = $Matches['base']
+          $isPrerelease = ($version -match '-').ToString().ToLowerInvariant()
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Building Cero $version"
+          "numeric_version=$baseVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building Cero $version (numeric: $baseVersion, prerelease: $isPrerelease)"
 
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v4
@@ -119,9 +123,10 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
+          $nv = "${{ steps.ver.outputs.numeric_version }}"
           $root = (Get-Location).Path
           $publishDir = Join-Path $root "publish\Cero"
-          & $env:ISCC "/DMyAppVersion=$v" "/DRepoRoot=$root" "/DPublishDir=$publishDir" "installer\Cero.iss"
+          & $env:ISCC "/DMyAppVersion=$v" "/DMyAppNumericVersion=$nv" "/DRepoRoot=$root" "/DPublishDir=$publishDir" "installer\Cero.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC.exe failed ($LASTEXITCODE)" }
           $outExe = Join-Path $root "installer\out\Cero-Setup-$v-x64.exe"
           if (-not (Test-Path $outExe)) { throw "Expected installer missing: $outExe" }
@@ -135,6 +140,7 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: Cero v${{ steps.ver.outputs.version }}
+          prerelease: ${{ steps.ver.outputs.is_prerelease == 'true' }}
           generate_release_notes: true
           files: |
             installer/out/Cero-Setup-${{ steps.ver.outputs.version }}-x64.exe

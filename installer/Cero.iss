@@ -2,10 +2,13 @@
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
+#ifndef MyAppNumericVersion
+  #define MyAppNumericVersion MyAppVersion
+#endif
 #define MyAppExeName "Cero.exe"
 #define MyAppAumid "Cero.MediaPlayer"
 #ifndef RepoRoot
-  #define RepoRoot "E:\Cero"
+  #define RepoRoot RemoveBackslashUnlessRoot(SourcePath) + "\.."
 #endif
 #ifndef PublishDir
   #define PublishDir RepoRoot + "\publish\Cero"
@@ -20,7 +23,7 @@ AppId={{3508ACD3-587B-40EF-BB09-61741EA208F8}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 UninstallDisplayName={#MyAppName}
-VersionInfoVersion={#MyAppVersion}.0
+VersionInfoVersion={#MyAppNumericVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription={#MyAppName} Setup
 

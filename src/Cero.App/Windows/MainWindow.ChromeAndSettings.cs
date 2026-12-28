@@ -1,0 +1,472 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.Windows.Storage.Pickers;
+using Cero.App.Controllers;
+using Cero.App.Controls;
+using Cero.App.Engine;
+using Cero.Core.Diagnostics;
+using Cero.Core.Playback;
+using Cero.Core.Preferences;
+using Cero.Native.Win32;
+using Cero.Platform;
+using Windows.Foundation;
+using Windows.Graphics;
+using Windows.System;
+using Windows.UI.Core;
+using WinRT.Interop;
+
+namespace Cero.App.Windows;
+
+public sealed partial class MainWindow
+{
+    private void OnStatsVisibilityChanged(bool isOpen) => UpdateOsdActiveIndicators();
+
+    private void UpdateOsdActiveIndicators()
+    {
+        bool hasMedia = _composer.Session.HasMedia;
+        bool subActive = hasMedia && _composer.Session.SubtitleTracks.Any(t => t.IsSelected);
+        bool audioDeviceActive = hasMedia && !string.Equals(Program.PreferencesStore.Current.AudioDevice, "auto", StringComparison.OrdinalIgnoreCase);
+        bool shaderActive = hasMedia && _composer.Shaders.HasActiveShaders;
+        bool statsActive = hasMedia && StatsOverlay.IsOpen;
+        bool speedActive = hasMedia && Math.Abs(_composer.Session.Speed - 1.0) >= 0.01;
+        bool pinActive = _composer.Chrome.IsAlwaysOnTop;
+
+        OsdButtonState.SetIsActive(AudioDeviceButton, audioDeviceActive);
+        OsdButtonState.SetIsActive(SubtitleTrackButton, subActive);
+        OsdButtonState.SetIsActive(ShadersButton, shaderActive);
+        OsdButtonState.SetIsActive(StatsButton, statsActive);
+        OsdButtonState.SetIsActive(SpeedButton, speedActive);
+        OsdButtonState.SetIsActive(AlwaysOnTopButton, pinActive);
+    }
+
+    private void ToggleAlwaysOnTop()
+    {
+        bool pinned = _composer.Chrome.ToggleAlwaysOnTop();
+        SyncAlwaysOnTopUi(pinned);
+        _composer.Toast.Show(pinned ? "Always on top: On" : "Always on top: Off");
+    }
+
+    private void SyncAlwaysOnTopUi(bool pinned)
+    {
+        AlwaysOnTopGlyph.Glyph = pinned ? "\uE841" : "\uE718";
+        ToolTipService.SetToolTip(AlwaysOnTopButton, pinned ? "Unpin from top (T)" : "Always on top (T)");
+        OsdButtonState.SetIsActive(AlwaysOnTopButton, pinned);
+    }
+
+    private void AlwaysOnTopButton_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleAlwaysOnTop();
+        RestoreKeyboardFocus();
+    }
+
+    private void ToggleShortcutsOverlay()
+    {
+        if (_isShortcutsOverlayOpen)
+        {
+            CloseShortcutsOverlayIfOpen();
+            return;
+        }
+
+        _isShortcutsOverlayOpen = true;
+        _composer.Cursor.ForceVisible();
+        ShortcutOverlayBuilder.Populate(ShortcutsOverlayLeft, ShortcutsOverlayRight, Program.PreferencesStore.Current);
+        ShortcutsOverlayCard.IsHitTestVisible = true;
+        ShortcutsOverlayCard.Opacity = 1;
+    }
+
+    private bool CloseShortcutsOverlayIfOpen()
+    {
+        if (!_isShortcutsOverlayOpen)
+            return false;
+
+        _isShortcutsOverlayOpen = false;
+        ShortcutsOverlayCard.IsHitTestVisible = false;
+        ShortcutsOverlayCard.Opacity = 0;
+        RestoreKeyboardFocus();
+        return true;
+    }
+
+    private void ApplyOsdButtonVisibility(Preferences prefs)
+    {
+        Visibility seekVis = prefs.ShowSeekButtons ? Visibility.Visible : Visibility.Collapsed;
+        SeekBackButton.Visibility = seekVis;
+        SeekForwardButton.Visibility = seekVis;
+
+        AudioTrackButton.Visibility = prefs.ShowAudioButton ? Visibility.Visible : Visibility.Collapsed;
+        AudioDeviceButton.Visibility = prefs.ShowAudioDeviceButton ? Visibility.Visible : Visibility.Collapsed;
+        SubtitleTrackButton.Visibility = prefs.ShowSubtitleButton ? Visibility.Visible : Visibility.Collapsed;
+        ChapterButton.Visibility = prefs.ShowChapterButton ? Visibility.Visible : Visibility.Collapsed;
+        StatsButton.Visibility = prefs.ShowStatsButton ? Visibility.Visible : Visibility.Collapsed;
+
+        Visibility volVis = prefs.ShowVolumeControls ? Visibility.Visible : Visibility.Collapsed;
+        MuteButton.Visibility = volVis;
+        VolumeSlider.Visibility = volVis;
+
+        SpeedButton.Visibility = prefs.ShowSpeedButton ? Visibility.Visible : Visibility.Collapsed;
+        ScreenshotButton.Visibility = prefs.ShowScreenshotButton ? Visibility.Visible : Visibility.Collapsed;
+
+        // Prune removed shader paths and update libmpv if an active shader was deleted in Settings.
+        _composer.Shaders.PruneRemoved(prefs.ShaderPaths);
+
+        bool hasShaders = prefs.ShaderPaths.Count > 0;
+        ShadersButton.Visibility = prefs.ShowShadersButton ? Visibility.Visible : Visibility.Collapsed;
+        ShadersButton.IsEnabled = hasShaders;
+        ToolTipService.SetToolTip(
+            ShadersButton,
+            hasShaders ? "GLSL Shaders (G)" : "No shaders imported (add in Settings)");
+        PlaylistButton.Visibility = prefs.ShowPlaylistButton ? Visibility.Visible : Visibility.Collapsed;
+        AlwaysOnTopButton.Visibility = prefs.ShowAlwaysOnTopButton ? Visibility.Visible : Visibility.Collapsed;
+        FullscreenButton.Visibility = prefs.ShowFullscreenButton ? Visibility.Visible : Visibility.Collapsed;
+
+        SyncAlwaysOnTopUi(_composer.Chrome.IsAlwaysOnTop);
+        UpdateOsdActiveIndicators();
+    }
+
+    private void FullscreenButton_Click(object sender, RoutedEventArgs e)
+    {
+        _composer.Chrome.ToggleFullscreen();
+        RestoreKeyboardFocus();
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _composer.Chrome.Minimize();
+        RestoreKeyboardFocus();
+    }
+
+    private void MaximizeRestoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        _composer.Chrome.ToggleMaximize();
+        RestoreKeyboardFocus();
+    }
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private void ApplyIconStyle(IconStyleMode style)
+    {
+        _currentIconStyle = style;
+        AppIcons.Apply(AudioIconHost, AppIconId.Audio, style);
+        AppIcons.Apply(SubtitleIconHost, AppIconId.Subtitles, style);
+        AppIcons.Apply(ChapterIconHost, AppIconId.Chapters, style);
+        AppIcons.Apply(InfoIconHost, AppIconId.Info, style);
+        AppIcons.Apply(PreviousIconHost, AppIconId.Previous, style);
+        AppIcons.Apply(SeekBackIconHost, AppIconId.SeekBack, style);
+        AppIcons.Apply(SeekForwardIconHost, AppIconId.SeekForward, style);
+        AppIcons.Apply(NextIconHost, AppIconId.Next, style);
+        AppIcons.Apply(SpeedIconHost, AppIconId.Speed, style);
+        AppIcons.Apply(ScreenshotIconHost, AppIconId.Screenshot, style);
+        AppIcons.Apply(SettingsIconHost, AppIconId.Settings, style);
+        AppIcons.Apply(
+            FullscreenIconHost,
+            _composer.Session.IsFullscreen ? AppIconId.FullscreenExit : AppIconId.FullscreenEnter,
+            style);
+    }
+
+    public string GetStatusLine() =>
+        ReloadGate.FormatStatusLine(_launchVideoOutput, _launchVideoProfile, _launchStartedUtcTicks);
+
+    private void OpenSettings(string? initialPage = null)
+    {
+        if (_isClosing)
+            return;
+
+        if (_settingsWindow is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(initialPage))
+                _settingsWindow.SelectPage(initialPage);
+            _settingsWindow.BringToForeground();
+            return;
+        }
+
+        double scale = _composer.Chrome.GetDpiScale();
+        _settingsWindow = new SettingsWindow(
+            Program.PreferencesStore,
+            Program.ResumeStore,
+            scale,
+            ownerHwnd: WindowNative.GetWindowHandle(this),
+            getAudioDevices: _composer.Engine.GetAudioDevices,
+            getPlayerStatuses: GetAllPlayerStatuses,
+            requestReloadPids: RequestReloadPids,
+            initialPage: initialPage);
+        _settingsWindow.Closed += SettingsWindow_Closed;
+        _settingsWindow.Activate();
+    }
+
+    private void SettingsWindow_Closed(object sender, WindowEventArgs args)
+    {
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Closed -= SettingsWindow_Closed;
+            _settingsWindow = null;
+        }
+    }
+
+    private IReadOnlyList<PlayerStatus> GetAllPlayerStatuses()
+    {
+        var list = new List<PlayerStatus>
+        {
+            new(Environment.ProcessId, _launchVideoOutput, _launchVideoProfile, _launchStartedUtcTicks)
+        };
+        list.AddRange(ReloadGate.QueryAllPlayerStatuses());
+        return list;
+    }
+
+    private void RequestReloadPids(IReadOnlyList<int>? pids)
+    {
+        string? reopenPage = _settingsWindow?.ActivePageTag;
+        if (pids is null)
+        {
+            ReloadSelf(reloadAll: true, reopenSettingsPage: reopenPage);
+            return;
+        }
+
+        bool reloadSelf = false;
+        int selfPid = Environment.ProcessId;
+        foreach (int pid in pids)
+        {
+            if (pid == selfPid)
+                reloadSelf = true;
+            else
+                ReloadGate.SendReloadToPid(pid);
+        }
+
+        if (reloadSelf)
+            ReloadSelf(reloadAll: false, reopenSettingsPage: reopenPage);
+    }
+
+    public void ReloadSelf(bool reloadAll, string? reopenSettingsPage)
+    {
+        if (_isClosing || _isReloading)
+            return;
+
+        _isReloading = true;
+
+        Program.PreferencesStore.Flush();
+        Program.ResumeStore.Flush();
+
+        string? currentPath = _composer.Session.HasMedia ? _composer.Session.CurrentPath : null;
+        double? currentPos = _composer.Session.HasMedia ? _composer.Session.PositionSeconds : null;
+        bool isPaused = _composer.Session.HasMedia && _composer.Session.IsPaused;
+
+        if (reloadAll)
+            ReloadGate.BroadcastReloadToOthers();
+
+        RectInt32 bounds = _composer.Chrome.GetRestoredBounds();
+        bool spawned = ReloadGate.SpawnReloadProcess(
+            currentPath,
+            currentPos,
+            isPaused,
+            reopenSettingsPage,
+            bounds.X,
+            bounds.Y,
+            bounds.Width,
+            bounds.Height,
+            _composer.Chrome.IsAlwaysOnTop);
+        if (!spawned)
+        {
+            _isReloading = false;
+            _composer.Toast.Show("Reload failed");
+            return;
+        }
+
+        Close();
+    }
+
+
+    private void OnSwapChainChanged(IntPtr swapChainPtr)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosing || swapChainPtr == _currentSwapChainPtr)
+                return;
+
+            if (!_isPanelLoaded)
+            {
+                if (_pendingSwapChainPtr != swapChainPtr)
+                {
+                    if (swapChainPtr != IntPtr.Zero)
+                        Marshal.AddRef(swapChainPtr);
+                    ReleaseSwapChainPtr(ref _pendingSwapChainPtr);
+                    _pendingSwapChainPtr = swapChainPtr;
+                }
+                return;
+            }
+
+            AttachSwapChain(swapChainPtr);
+        });
+    }
+
+    private void AttachSwapChain(IntPtr swapChainPtr)
+    {
+        if (swapChainPtr == IntPtr.Zero)
+        {
+            int detachHr = SwapChainBinder.Detach(VideoSwapChainPanel);
+            if (detachHr < 0)
+                AppLog.Warn(LogLayer.Native, nameof(MainWindow), $"SwapChainBinder.Detach failed (HRESULT 0x{detachHr:X8})");
+            ReleaseSwapChainPtr(ref _currentSwapChainPtr);
+            return;
+        }
+
+        int hr = SwapChainBinder.Attach(VideoSwapChainPanel, swapChainPtr);
+        if (hr >= 0)
+        {
+            // Retain our own COM reference while _currentSwapChainPtr is held for ApplyScale / teardown.
+            Marshal.AddRef(swapChainPtr);
+            ReleaseSwapChainPtr(ref _currentSwapChainPtr);
+            _currentSwapChainPtr = swapChainPtr;
+            ApplyCurrentScale();
+        }
+        else
+        {
+            AppLog.Error(LogLayer.Native, nameof(MainWindow), $"SwapChainBinder.Attach failed (HRESULT 0x{hr:X8})");
+        }
+    }
+
+    private static void ReleaseSwapChainPtr(ref IntPtr ptr)
+    {
+        IntPtr previous = ptr;
+        ptr = IntPtr.Zero;
+        if (previous != IntPtr.Zero)
+            Marshal.Release(previous);
+    }
+
+    private void OnVideoSizeChanged(int displayWidth, int displayHeight)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosing)
+                return;
+
+            var targetClient = _composer.Chrome.SetVideoSize(displayWidth, displayHeight);
+            _hasLaunchVideoSize = true;
+
+            if (targetClient is { } size)
+            {
+                _lastPhysicalWidthPx = size.Width;
+                _lastPhysicalHeightPx = size.Height;
+                _composer.Engine.SetCompositionSizeSync(size.Width, size.Height);
+            }
+
+            if (_isPreActivating && !_hasActivated)
+            {
+                if (targetClient is not null)
+                    ScheduleSurfaceReadyActivation();
+                else
+                    ActivateWindowOnce(applyFallbackAutofit: false);
+            }
+        });
+    }
+
+    private void ScheduleSurfaceReadyActivation()
+    {
+        if (_surfaceReadyTimer is not null)
+            return;
+
+        if (_launchTimeoutTimer is not null)
+        {
+            _launchTimeoutTimer.Stop();
+            _launchTimeoutTimer.Tick -= OnLaunchTimeoutTick;
+            _launchTimeoutTimer = null;
+        }
+
+        // Fixed settle window so libmpv can present the resized composition frame before activation.
+        _surfaceReadyTimer = DispatcherQueue.CreateTimer();
+        _surfaceReadyTimer.Interval = TimeSpan.FromMilliseconds(SurfaceReadyDelayMs);
+        _surfaceReadyTimer.IsRepeating = false;
+        _surfaceReadyTimer.Tick += OnSurfaceReadyTick;
+        _surfaceReadyTimer.Start();
+    }
+
+    private void OnFullscreenChanged(bool isFullscreen)
+    {
+        _composer.Session.IsFullscreen = isFullscreen;
+        AppIcons.Apply(
+            FullscreenIconHost,
+            isFullscreen ? AppIconId.FullscreenExit : AppIconId.FullscreenEnter,
+            _currentIconStyle);
+
+        // Keep all three caption buttons visible and functional in fullscreen.
+        MinimizeButton.Visibility = Visibility.Visible;
+        MaximizeRestoreButton.Visibility = Visibility.Visible;
+        UpdateMaximizeRestoreGlyph();
+    }
+
+    private void OnMaximizedChanged(bool isMaximized)
+    {
+        _isMaximized = isMaximized;
+        UpdateMaximizeRestoreGlyph();
+    }
+
+    private void UpdateMaximizeRestoreGlyph()
+    {
+        bool showRestore = _composer.Session.IsFullscreen || _isMaximized;
+        MaximizeRestoreGlyph.Glyph = showRestore ? "\uE923" : "\uE922";
+        ToolTipService.SetToolTip(MaximizeRestoreButton, showRestore ? "Restore" : "Maximize");
+    }
+
+    private void MainWindow_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
+    {
+        _isWindowActive = args.WindowActivationState != Microsoft.UI.Xaml.WindowActivationState.Deactivated;
+        if (!_isWindowActive)
+        {
+            _composer.Cursor.ForceVisible();
+            _composer.Timeline.HidePreview();
+        }
+        else
+        {
+            _composer.Cursor.Refresh();
+            _composer.Chrome.ScheduleCursorRefresh(includeSettle: true);
+        }
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        _composer.Osd.ApplyScrimTheme();
+        _composer.TopBar.ApplyScrimTheme();
+    }
+
+    private void ApplyCurrentScale()
+    {
+        if (_isClosing || _currentSwapChainPtr == IntPtr.Zero)
+            return;
+
+        int hr = SwapChainBinder.ApplyScale(
+            _currentSwapChainPtr,
+            VideoSwapChainPanel.CompositionScaleX,
+            VideoSwapChainPanel.CompositionScaleY);
+        if (hr < 0)
+            AppLog.Warn(LogLayer.Native, nameof(MainWindow), $"SwapChainBinder.ApplyScale failed (HRESULT 0x{hr:X8})");
+    }
+
+    private void UpdateCompositionSizeIfChanged()
+    {
+        if (!_composer.Engine.IsInitialized || _isClosing)
+            return;
+
+        var (physicalW, physicalH) = GetPhysicalPanelSize();
+        if (physicalW == _lastPhysicalWidthPx && physicalH == _lastPhysicalHeightPx)
+            return;
+
+        _lastPhysicalWidthPx = physicalW;
+        _lastPhysicalHeightPx = physicalH;
+        _composer.Engine.SetCompositionSize(physicalW, physicalH);
+    }
+
+    private (int PhysicalWidthPx, int PhysicalHeightPx) GetPhysicalPanelSize()
+    {
+        double scaleX = VideoSwapChainPanel.CompositionScaleX > 0 ? VideoSwapChainPanel.CompositionScaleX : 1.0;
+        double scaleY = VideoSwapChainPanel.CompositionScaleY > 0 ? VideoSwapChainPanel.CompositionScaleY : 1.0;
+        return (
+            Math.Max(1, (int)Math.Round(VideoSwapChainPanel.ActualWidth * scaleX)),
+            Math.Max(1, (int)Math.Round(VideoSwapChainPanel.ActualHeight * scaleY)));
+    }
+
+}

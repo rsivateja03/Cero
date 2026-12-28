@@ -176,6 +176,11 @@ public static class BackupArchive
                 {
                     string manifestJson = ReadEntryText(manifestEntry);
                     manifest = JsonSerializer.Deserialize(manifestJson, BackupJsonContext.Default.BackupManifest);
+                    if (manifest is not null && (manifest.FormatVersion < 1 || manifest.FormatVersion > CurrentFormatVersion))
+                    {
+                        error = $"Backup format version {manifest.FormatVersion} is not supported (expected 1–{CurrentFormatVersion}).";
+                        return false;
+                    }
                 }
                 catch (JsonException ex)
                 {

@@ -11,14 +11,10 @@ using Windows.Foundation;
 
 namespace Cero.App.Controllers;
 
-/// <summary>Owns timeline slider, timestamps, mpv-aligned seeking with coalesced keyframe drag-pause, and hover/drag preview pill.</summary>
+/// <summary>Owns timeline slider, timestamps, SeekCoalescer-driven mpv-aligned seeking with drag-pause, and hover/drag preview pill.</summary>
 public sealed class TimelineController : IDisposable
 {
-    private const string SeekAbsolute = "absolute";
-    private const string SeekAbsoluteKeyframes = "absolute+keyframes";
-    private static readonly TimeSpan SeekInFlightTimeout = TimeSpan.FromMilliseconds(500);
     private const double DragThresholdDip = 4.0;
-    private const double SameSeekEpsilonSeconds = 0.001;
     private const double SliderThumbInsetDip = 9.0;
     private const double PreviewHorizontalMarginDip = 8.0;
     private const double PreviewGapDip = 8.0;
@@ -37,6 +33,7 @@ public sealed class TimelineController : IDisposable
     private readonly OsdController _osd;
     private readonly Action _restoreFocus;
 
+    private readonly SeekCoalescer _coalescer = new();
     private readonly PointerEventHandler _pressedHandler;
     private readonly PointerEventHandler _releasedHandler;
     private readonly PointerEventHandler _captureLostHandler;
@@ -50,15 +47,8 @@ public sealed class TimelineController : IDisposable
     private double _cachedCardWidth;
     private double _cachedCardHeight;
     private bool _isUpdatingFromEngine;
-    private bool _isScrubbing;
-    private bool _hasDragged;
     private bool _scrubPausedEngine;
     private double _pressPointerX;
-    private bool _seekInFlight;
-    private DateTimeOffset _lastSeekSentUtc = DateTimeOffset.MinValue;
-    private double? _pendingSeekTarget;
-    private double? _lastDispatchedSeekTarget;
-    private string? _lastDispatchedSeekMode;
     private bool _disposed;
 
     public TimelineController(
@@ -177,33 +167,14 @@ public sealed class TimelineController : IDisposable
 
     private void ClearSeekAndScrubState()
     {
-        _isScrubbing = false;
-        _hasDragged = false;
+        _coalescer.Reset();
         _scrubPausedEngine = false;
         _session.IsScrubbing = false;
         _session.IsScrubPaused = false;
-        _seekInFlight = false;
-        _pendingSeekTarget = null;
-        _lastDispatchedSeekTarget = null;
-        _lastDispatchedSeekMode = null;
     }
 
-    private bool IsSeekInFlightActive() =>
-        _seekInFlight && DateTimeOffset.UtcNow - _lastSeekSentUtc < SeekInFlightTimeout;
-
-    private bool IsSameSeek(double target, string mode) =>
-        _lastDispatchedSeekTarget is double lastTarget &&
-        string.Equals(_lastDispatchedSeekMode, mode, StringComparison.Ordinal) &&
-        Math.Abs(lastTarget - target) <= SameSeekEpsilonSeconds;
-
-    private void SendSeek(double target, string mode)
-    {
-        _seekInFlight = true;
-        _lastSeekSentUtc = DateTimeOffset.UtcNow;
-        _lastDispatchedSeekTarget = target;
-        _lastDispatchedSeekMode = mode;
-        _engine.Seek(target, mode);
-    }
+    private void DispatchSeek(SeekCommand command) =>
+        _engine.Seek(command.TargetSeconds, command.Mode);
 
     private void OnEnginePlaybackRestarted()
     {
@@ -212,19 +183,14 @@ public sealed class TimelineController : IDisposable
             if (_disposed)
                 return;
 
-            _seekInFlight = false;
-            if (_isScrubbing && _hasDragged && _session.HasMedia && _pendingSeekTarget is double pending)
-            {
-                _pendingSeekTarget = null;
-                if (!IsSameSeek(pending, SeekAbsoluteKeyframes))
-                    SendSeek(pending, SeekAbsoluteKeyframes);
-            }
+            if (_coalescer.OnPlaybackRestarted(_session.HasMedia, DateTimeOffset.UtcNow) is { } next)
+                DispatchSeek(next);
         });
     }
 
     private void OnOsdVisibilityChanged(bool isVisible)
     {
-        if (isVisible && !_isScrubbing && !IsSeekInFlightActive() && !_disposed)
+        if (isVisible && !_coalescer.IsScrubbing && !_coalescer.IsInFlightActive(DateTimeOffset.UtcNow) && !_disposed)
             ApplyDisplayedPosition(_session.PositionSeconds, forceFormat: true);
     }
 
@@ -236,7 +202,7 @@ public sealed class TimelineController : IDisposable
                 return;
 
             _session.PositionSeconds = positionSeconds;
-            if (_isScrubbing || IsSeekInFlightActive() || !_osd.IsVisible)
+            if (_coalescer.IsScrubbing || _coalescer.IsInFlightActive(DateTimeOffset.UtcNow) || !_osd.IsVisible)
                 return;
 
             ApplyDisplayedPosition(positionSeconds, forceFormat: false);
@@ -291,11 +257,9 @@ public sealed class TimelineController : IDisposable
         if (!_session.HasMedia)
             return;
 
-        _isScrubbing = true;
-        _hasDragged = false;
+        _coalescer.BeginPress();
         _scrubPausedEngine = false;
         _pressPointerX = e.GetCurrentPoint(_slider).Position.X;
-        _pendingSeekTarget = null;
         _session.IsScrubbing = true;
         _osd.SetScrubbing(true);
         ShowDragTimePreview(_slider.Value);
@@ -303,26 +267,16 @@ public sealed class TimelineController : IDisposable
 
     private void OnSliderPointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isScrubbing)
+        if (!_coalescer.IsScrubbing)
             return;
 
-        _isScrubbing = false;
-        _hasDragged = false;
         _session.IsScrubbing = false;
-        _pendingSeekTarget = null;
         _osd.SetScrubbing(false);
         HidePreview();
 
-        if (_session.HasMedia)
-        {
-            double target = _slider.Value;
-            // Plain "absolute" delegates exact vs keyframe directly to libmpv's hr-seek option (no / absolute / yes).
-            if (!IsSameSeek(target, SeekAbsolute))
-                SendSeek(target, SeekAbsolute);
-        }
-
-        _lastDispatchedSeekTarget = null;
-        _lastDispatchedSeekMode = null;
+        // Plain "absolute" delegates exact vs keyframe directly to libmpv's hr-seek option (no / absolute / yes).
+        if (_coalescer.EndPress(_slider.Value, _session.HasMedia, DateTimeOffset.UtcNow) is { } finalCommand)
+            DispatchSeek(finalCommand);
 
         if (_scrubPausedEngine)
         {
@@ -340,11 +294,11 @@ public sealed class TimelineController : IDisposable
             return;
 
         double pointerX = e.GetCurrentPoint(_slider).Position.X;
-        if (_isScrubbing)
+        if (_coalescer.IsScrubbing)
         {
-            if (!_hasDragged && Math.Abs(pointerX - _pressPointerX) >= DragThresholdDip)
+            if (!_coalescer.HasDragged && Math.Abs(pointerX - _pressPointerX) >= DragThresholdDip)
             {
-                _hasDragged = true;
+                _coalescer.BeginDrag();
                 if (!_session.IsPaused)
                 {
                     _scrubPausedEngine = true;
@@ -366,7 +320,7 @@ public sealed class TimelineController : IDisposable
 
     private void OnSliderPointerExited(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isScrubbing)
+        if (!_coalescer.IsScrubbing)
             HidePreview();
     }
 
@@ -378,27 +332,11 @@ public sealed class TimelineController : IDisposable
         _elapsedText.Text = TimeFormatter.Format(e.NewValue);
         _lastElapsedWholeSeconds = double.IsFinite(e.NewValue) && e.NewValue > 0 ? (int)e.NewValue : 0;
 
-        if (_isScrubbing)
-        {
+        if (_coalescer.IsScrubbing)
             ShowDragTimePreview(e.NewValue);
 
-            if (_hasDragged)
-            {
-                if (IsSameSeek(e.NewValue, SeekAbsoluteKeyframes))
-                    return;
-
-                if (IsSeekInFlightActive())
-                    _pendingSeekTarget = e.NewValue;
-                else
-                    SendSeek(e.NewValue, SeekAbsoluteKeyframes);
-            }
-
-            // Defer seeking until either DragThresholdDip is crossed (live keyframe scrub) or PointerReleased (single click).
-            return;
-        }
-
-        if (!IsSameSeek(e.NewValue, SeekAbsolute))
-            SendSeek(e.NewValue, SeekAbsolute);
+        if (_coalescer.OnValueChanged(e.NewValue, DateTimeOffset.UtcNow) is { } command)
+            DispatchSeek(command);
     }
 
     private void ShowDragTimePreview(double seconds)
