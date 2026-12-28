@@ -218,6 +218,12 @@ public sealed class MpvEngine : IMediaEngine
         CommandAsync("seek", seconds.ToString(CultureInfo.InvariantCulture), mode);
     }
 
+    public void StepFrame(bool forward)
+    {
+        Volatile.Write(ref _lastEventTimePos, -1.0);
+        CommandAsync(forward ? "frame-step" : "frame-back-step");
+    }
+
     public void AddSubtitle(string path) => CommandAsync("sub-add", path, "select");
 
     public void AddAudio(string path) => CommandAsync("audio-add", path, "select");

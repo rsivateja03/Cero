@@ -12,7 +12,17 @@ public enum ExecutionState : uint
 
 public static partial class PowerNative
 {
+    public const uint WmPowerBroadcast = 0x0218;
+    public const nuint PbtApmSuspend = 0x0004;
+    public const uint DeviceNotifyWindowHandle = 0x00000000;
+
     [LibraryImport("kernel32.dll", SetLastError = true)]
     public static partial ExecutionState SetThreadExecutionState(ExecutionState flags);
-}
 
+    [LibraryImport("user32.dll", SetLastError = true)]
+    public static partial IntPtr RegisterSuspendResumeNotification(IntPtr hRecipient, uint flags);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnregisterSuspendResumeNotification(IntPtr handle);
+}

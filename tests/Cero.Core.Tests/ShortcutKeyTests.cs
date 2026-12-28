@@ -48,6 +48,9 @@ public sealed class ShortcutKeyTests
         Assert.Equal(WheelGestureAction.Seek, defaults.HorizontalWheelAction);
         Assert.Equal(new ShortcutKey("P"), defaults.ResolveKey(ShortcutAction.TogglePlaylist));
         Assert.Equal(new ShortcutKey("Ctrl+O"), defaults.ResolveKey(ShortcutAction.OpenFile));
+        Assert.Equal(new ShortcutKey("188"), defaults.ResolveKey(ShortcutAction.FrameBack));
+        Assert.Equal(new ShortcutKey("190"), defaults.ResolveKey(ShortcutAction.FrameForward));
+        Assert.False(defaults.PauseOnAudioDisconnect);
 
         Assert.False(defaults.ShowShadersButton);
 

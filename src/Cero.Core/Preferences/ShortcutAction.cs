@@ -8,6 +8,8 @@ public enum ShortcutAction
     [JsonStringEnumMemberName("PlayPause")] PlayPause,
     [JsonStringEnumMemberName("SeekBack")] SeekBack,
     [JsonStringEnumMemberName("SeekForward")] SeekForward,
+    [JsonStringEnumMemberName("FrameBack")] FrameBack,
+    [JsonStringEnumMemberName("FrameForward")] FrameForward,
     [JsonStringEnumMemberName("VolumeUp")] VolumeUp,
     [JsonStringEnumMemberName("VolumeDown")] VolumeDown,
     [JsonStringEnumMemberName("Mute")] Mute,

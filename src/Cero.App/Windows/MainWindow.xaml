@@ -37,6 +37,13 @@
             </SwapChainPanel>
         </controls:CursorHostGrid>
 
+        <!-- Instant black cut between playlist/file switches so the previous video's last frame never lingers -->
+        <Border
+            x:Name="VideoTransitionCurtain"
+            Background="Black"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
         <!-- Empty-State Prompt (fades in smoothly; stays hidden on direct file launch) -->
         <StackPanel
             x:Name="EmptyStatePanel"

@@ -36,6 +36,7 @@ public interface IMediaEngine : IDisposable
     void Stop();
     void SetPaused(bool paused);
     void Seek(double seconds, string mode);
+    void StepFrame(bool forward);
     void AddSubtitle(string path);
     void AddAudio(string path);
     void SetVolume(double volume);

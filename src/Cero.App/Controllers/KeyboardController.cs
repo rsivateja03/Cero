@@ -190,6 +190,12 @@ public sealed class KeyboardController
             case ShortcutAction.SeekForward:
                 _transport.SeekRelative(1);
                 break;
+            case ShortcutAction.FrameBack:
+                _engine.StepFrame(forward: false);
+                break;
+            case ShortcutAction.FrameForward:
+                _engine.StepFrame(forward: true);
+                break;
             case ShortcutAction.VolumeUp:
                 _volume.AdjustVolume(_volumeStep);
                 break;

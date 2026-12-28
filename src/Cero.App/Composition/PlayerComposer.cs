@@ -39,6 +39,7 @@ public sealed class PlayerComposer : IDisposable
     public KeyboardController Keyboard { get; }
     public SystemMediaCoordinator MediaCoordinator { get; }
     public TaskbarThumbnailController TaskbarThumbnails { get; }
+    public AudioDisconnectWatcher AudioDisconnect { get; }
     public SettingsCoordinator Settings { get; }
 
     public PlayerComposer(
@@ -85,6 +86,7 @@ public sealed class PlayerComposer : IDisposable
         ContentControl volumeIconHost,
         StatsOverlay statsOverlay,
         Action<string> onFileOpened,
+        Action onFileSwitching,
         Action onResetToEmptyState,
         Action<Preferences> applyOsdButtonVisibility,
         Action<IconStyleMode> applyIconStyle,
@@ -198,7 +200,8 @@ public sealed class PlayerComposer : IDisposable
             Toast,
             onCloseWindowRequested: window.Close,
             onFileOpened: onFileOpened,
-            onResetToEmptyState: onResetToEmptyState));
+            onResetToEmptyState: onResetToEmptyState,
+            onFileSwitching: onFileSwitching));
 
         Drop = new DropController(Engine, Playlist, Toast);
 
@@ -241,6 +244,13 @@ public sealed class PlayerComposer : IDisposable
             Transport,
             Playlist));
 
+        AudioDisconnect = Track(new AudioDisconnectWatcher(() =>
+            dispatcher.TryEnqueue(() =>
+            {
+                if (Session.HasMedia && !Session.IsPaused)
+                    Transport.SetPaused(true);
+            })));
+
         Settings = Track(new SettingsCoordinator(
             preferencesStore,
             Engine,
@@ -255,6 +265,7 @@ public sealed class PlayerComposer : IDisposable
             Tracks,
             Playlist,
             Keyboard,
+            AudioDisconnect,
             applyOsdButtonVisibility,
             applyIconStyle,
             dispatcher));

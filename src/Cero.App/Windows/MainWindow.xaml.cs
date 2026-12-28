@@ -41,12 +41,16 @@ public sealed partial class MainWindow : Window
     private readonly bool _showReloadedToast;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _launchTimeoutTimer;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _surfaceReadyTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _switchRevealTimer;
     private SettingsWindow? _settingsWindow;
     private Exception? _pendingStartupError;
     private string? _pendingFilePath;
     private IntPtr _currentSwapChainPtr;
     private IntPtr _pendingSwapChainPtr;
     private int _emptyStateVersion;
+    private int _switchRevealVersion;
+    private bool _awaitingSwitchFileLoaded;
+    private bool _isSwitchCurtainActive;
     private int _lastPhysicalWidthPx;
     private int _lastPhysicalHeightPx;
     private Point _lastPointerPos = new(-1, -1);
@@ -121,6 +125,7 @@ public sealed partial class MainWindow : Window
             volumeIconHost: VolumeIconHost,
             statsOverlay: StatsOverlay,
             onFileOpened: OnFileOpened,
+            onFileSwitching: BeginVideoSwitchCurtain,
             onResetToEmptyState: OnResetToEmptyState,
             applyOsdButtonVisibility: ApplyOsdButtonVisibility,
             applyIconStyle: ApplyIconStyle,
@@ -134,8 +139,12 @@ public sealed partial class MainWindow : Window
 
         _composer.Engine.SwapChainChanged += OnSwapChainChanged;
         _composer.Engine.VideoSizeChanged += OnVideoSizeChanged;
+        _composer.Engine.FileLoaded += OnSwitchFileLoaded;
+        _composer.Engine.PlaybackRestarted += OnSwitchPlaybackRestarted;
+        _composer.Engine.FileFailed += OnSwitchFileFailed;
         _composer.Chrome.FullscreenChanged += OnFullscreenChanged;
         _composer.Chrome.MaximizedChanged += OnMaximizedChanged;
+        _composer.Chrome.SystemSuspending += OnSystemSuspending;
         _composer.Session.StateChanged += UpdateOsdActiveIndicators;
         StatsOverlay.VisibilityChanged += OnStatsVisibilityChanged;
         RootGrid.ActualThemeChanged += OnActualThemeChanged;
@@ -277,6 +286,12 @@ public sealed partial class MainWindow : Window
         _isPreActivating = false;
 
         StopLaunchTimers();
+        _switchRevealTimer?.Stop();
+        if (_switchRevealTimer is not null)
+        {
+            _switchRevealTimer.Tick -= OnSwitchRevealTimeout;
+            _switchRevealTimer = null;
+        }
 
         _composer.Engine.FileFailed -= OnLaunchFileFailed;
 
@@ -433,8 +448,65 @@ public sealed partial class MainWindow : Window
         _composer.MediaCoordinator.SyncState();
     }
 
+    private void OnSystemSuspending()
+    {
+        if (!_isClosing && _composer.Session.HasMedia && !_composer.Session.IsPaused)
+            _composer.Transport.SetPaused(true);
+    }
+
+    private void BeginVideoSwitchCurtain()
+    {
+        if (_isClosing)
+            return;
+
+        int version = Interlocked.Increment(ref _switchRevealVersion);
+        Volatile.Write(ref _awaitingSwitchFileLoaded, true);
+        Volatile.Write(ref _isSwitchCurtainActive, true);
+        VideoTransitionCurtain.Visibility = Visibility.Visible;
+
+        _switchRevealTimer?.Stop();
+        _switchRevealTimer ??= DispatcherQueue.CreateTimer();
+        _switchRevealTimer.Interval = TimeSpan.FromMilliseconds(1500);
+        _switchRevealTimer.IsRepeating = false;
+        _switchRevealTimer.Tick -= OnSwitchRevealTimeout;
+        _switchRevealTimer.Tick += OnSwitchRevealTimeout;
+        _switchRevealTimer.Start();
+        _ = version;
+    }
+
+    private void OnSwitchRevealTimeout(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object e)
+    {
+        sender.Stop();
+        HideVideoSwitchCurtain();
+    }
+
+    private void OnSwitchFileLoaded() =>
+        Volatile.Write(ref _awaitingSwitchFileLoaded, false);
+
+    private void OnSwitchPlaybackRestarted()
+    {
+        if (!Volatile.Read(ref _isSwitchCurtainActive) || Volatile.Read(ref _awaitingSwitchFileLoaded))
+            return;
+
+        DispatcherQueue.TryEnqueue(HideVideoSwitchCurtain);
+    }
+
+    private void OnSwitchFileFailed(string _) =>
+        DispatcherQueue.TryEnqueue(HideVideoSwitchCurtain);
+
+    private void HideVideoSwitchCurtain()
+    {
+        Interlocked.Increment(ref _switchRevealVersion);
+        Volatile.Write(ref _awaitingSwitchFileLoaded, false);
+        Volatile.Write(ref _isSwitchCurtainActive, false);
+        _switchRevealTimer?.Stop();
+        if (!_isClosing)
+            VideoTransitionCurtain.Visibility = Visibility.Collapsed;
+    }
+
     private void OnResetToEmptyState()
     {
+        HideVideoSwitchCurtain();
         _emptyStateVersion++;
         EmptyStatePanel.Visibility = Visibility.Visible;
         EmptyStatePanel.Opacity = 1;
@@ -517,6 +589,12 @@ public sealed partial class MainWindow : Window
         }
 
         StopLaunchTimers();
+        _switchRevealTimer?.Stop();
+        if (_switchRevealTimer is not null)
+        {
+            _switchRevealTimer.Tick -= OnSwitchRevealTimeout;
+            _switchRevealTimer = null;
+        }
 
         _composer.Engine.FileFailed -= OnLaunchFileFailed;
 
@@ -532,8 +610,12 @@ public sealed partial class MainWindow : Window
 
         _composer.Engine.SwapChainChanged -= OnSwapChainChanged;
         _composer.Engine.VideoSizeChanged -= OnVideoSizeChanged;
+        _composer.Engine.FileLoaded -= OnSwitchFileLoaded;
+        _composer.Engine.PlaybackRestarted -= OnSwitchPlaybackRestarted;
+        _composer.Engine.FileFailed -= OnSwitchFileFailed;
         _composer.Chrome.FullscreenChanged -= OnFullscreenChanged;
         _composer.Chrome.MaximizedChanged -= OnMaximizedChanged;
+        _composer.Chrome.SystemSuspending -= OnSystemSuspending;
         _composer.Session.StateChanged -= UpdateOsdActiveIndicators;
         StatsOverlay.VisibilityChanged -= OnStatsVisibilityChanged;
 

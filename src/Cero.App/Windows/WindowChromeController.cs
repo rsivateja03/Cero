@@ -23,6 +23,7 @@ public sealed class WindowChromeController : IDisposable
     private readonly uint _taskbarButtonCreatedMsg;
     private IntPtr _hwnd;
     private IntPtr _gcHandlePtr;
+    private IntPtr _powerNotifyHandle;
     private bool _hasUserMovedWindow;
     private bool _hasCustomWindowSize;
     private double? _manualBoxFraction;
@@ -38,6 +39,7 @@ public sealed class WindowChromeController : IDisposable
 
     public event Action? TaskbarButtonCreated;
     public event Action<uint>? TaskbarButtonClicked;
+    public event Action? SystemSuspending;
     public Action<IntPtr>? RawInputHandler { get; set; }
 
     public const double DefaultAutofitFraction = 0.85;
@@ -77,6 +79,7 @@ public sealed class WindowChromeController : IDisposable
         _taskbarButtonCreatedMsg = TaskbarNative.RegisterWindowMessage("TaskbarButtonCreated");
 
         InstallSubclass();
+        RegisterPowerNotifications();
         CenterWindow();
         _window.AppWindow.Changed += OnAppWindowChanged;
     }
@@ -358,6 +361,7 @@ public sealed class WindowChromeController : IDisposable
         _disposed = true;
         StopCursorSettleTimer();
         _window.AppWindow.Changed -= OnAppWindowChanged;
+        UnregisterPowerNotifications();
         RemoveSubclass();
     }
 
@@ -686,6 +690,23 @@ public sealed class WindowChromeController : IDisposable
         }
     }
 
+    private void RegisterPowerNotifications()
+    {
+        if (_hwnd == IntPtr.Zero || _powerNotifyHandle != IntPtr.Zero)
+            return;
+
+        _powerNotifyHandle = PowerNative.RegisterSuspendResumeNotification(_hwnd, PowerNative.DeviceNotifyWindowHandle);
+        if (_powerNotifyHandle == IntPtr.Zero)
+            AppLog.Warn(nameof(WindowChromeController), "RegisterSuspendResumeNotification failed; auto-pause on sleep disabled.");
+    }
+
+    private void UnregisterPowerNotifications()
+    {
+        IntPtr handle = Interlocked.Exchange(ref _powerNotifyHandle, IntPtr.Zero);
+        if (handle != IntPtr.Zero)
+            _ = PowerNative.UnregisterSuspendResumeNotification(handle);
+    }
+
     private unsafe void RemoveSubclass()
     {
         IntPtr hwnd = _hwnd;
@@ -760,9 +781,16 @@ public sealed class WindowChromeController : IDisposable
                         }
                     }
 
+                    if (msg == PowerNative.WmPowerBroadcast && wParam == PowerNative.PbtApmSuspend)
+                    {
+                        controller.SystemSuspending?.Invoke();
+                        return 1;
+                    }
+
                     if (msg == WindowNativeMethods.WmNcDestroy)
                     {
                         nint result = WindowNativeMethods.DefSubclassProc(hwnd, msg, wParam, lParam);
+                        controller.UnregisterPowerNotifications();
                         controller.RemoveSubclass();
                         return result;
                     }

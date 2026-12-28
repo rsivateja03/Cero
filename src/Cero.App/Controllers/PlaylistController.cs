@@ -25,6 +25,7 @@ public sealed class PlaylistController : IDisposable
     private readonly Action _onCloseWindowRequested;
     private readonly Action<string> _onFileOpened;
     private readonly Action _onResetToEmptyState;
+    private readonly Action? _onFileSwitching;
 
     private readonly Lock _stateGate = new();
     private PlaylistState _playlist = PlaylistState.Empty;
@@ -54,7 +55,8 @@ public sealed class PlaylistController : IDisposable
         ToastController toast,
         Action onCloseWindowRequested,
         Action<string> onFileOpened,
-        Action onResetToEmptyState)
+        Action onResetToEmptyState,
+        Action? onFileSwitching = null)
     {
         _engine = engine;
         _session = session;
@@ -65,6 +67,7 @@ public sealed class PlaylistController : IDisposable
         _onCloseWindowRequested = onCloseWindowRequested;
         _onFileOpened = onFileOpened;
         _onResetToEmptyState = onResetToEmptyState;
+        _onFileSwitching = onFileSwitching;
 
         _engine.FileEnded += OnEngineFileEnded;
         _engine.FileFailed += OnEngineFileFailed;
@@ -251,6 +254,7 @@ public sealed class PlaylistController : IDisposable
                 resumeSeconds = s;
         }
 
+        bool wasPlayingMedia = _session.HasMedia;
         _session.CanPrevious = state.CanPrevious;
         _session.CanNext = state.CanNext;
         _session.ResetForNewFile(targetPath);
@@ -273,6 +277,9 @@ public sealed class PlaylistController : IDisposable
         _pendingResumeToastSeconds = (!isTransientReload && resumeSeconds is double r) ? r : null;
         _pendingResumeReady = false;
         _resumePosTicks = 0;
+
+        if (wasPlayingMedia)
+            _onFileSwitching?.Invoke();
 
         _engine.LoadFile(targetPath, resumeSeconds);
 

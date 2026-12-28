@@ -4,6 +4,7 @@ using Cero.App.Engine;
 using Cero.App.Windows;
 using Cero.Core.Persistence;
 using Cero.Core.Preferences;
+using Cero.Platform;
 
 namespace Cero.App.Controllers;
 
@@ -23,6 +24,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly TrackController _tracks;
     private readonly PlaylistController _playlist;
     private readonly KeyboardController _keyboard;
+    private readonly AudioDisconnectWatcher _audioDisconnectWatcher;
     private readonly Action<Preferences> _applyOsdButtonVisibility;
     private readonly Action<IconStyleMode> _applyIconStyle;
     private readonly DispatcherQueue _dispatcher;
@@ -45,6 +47,7 @@ public sealed class SettingsCoordinator : IDisposable
         TrackController tracks,
         PlaylistController playlist,
         KeyboardController keyboard,
+        AudioDisconnectWatcher audioDisconnectWatcher,
         Action<Preferences> applyOsdButtonVisibility,
         Action<IconStyleMode> applyIconStyle,
         DispatcherQueue dispatcher)
@@ -62,6 +65,7 @@ public sealed class SettingsCoordinator : IDisposable
         _tracks = tracks;
         _playlist = playlist;
         _keyboard = keyboard;
+        _audioDisconnectWatcher = audioDisconnectWatcher;
         _applyOsdButtonVisibility = applyOsdButtonVisibility;
         _applyIconStyle = applyIconStyle;
         _dispatcher = dispatcher;
@@ -131,6 +135,7 @@ public sealed class SettingsCoordinator : IDisposable
         _volume.SetIconStyle(prefs.IconStyle);
         _playlist.SyncKeepOpen();
         _keyboard.UpdateKeymap(prefs);
+        _audioDisconnectWatcher.SetEnabled(prefs.PauseOnAudioDisconnect);
         _applyOsdButtonVisibility(prefs);
         _applyIconStyle(prefs.IconStyle);
 

@@ -65,6 +65,8 @@ public sealed partial class AudioSettingsPage : UserControl, ISettingsPage
             ctx.UpdatePref(p => p with { NormalizeVolume = NormalizeVolumeToggle.IsOn });
         AudioPitchToggle.Toggled += (_, _) =>
             ctx.UpdatePref(p => p with { AudioPitchCorrection = AudioPitchToggle.IsOn });
+        PauseOnAudioDisconnectToggle.Toggled += (_, _) =>
+            ctx.UpdatePref(p => p with { PauseOnAudioDisconnect = PauseOnAudioDisconnectToggle.IsOn });
 
         Preferences defaults = SettingsPageHelpers.Defaults;
         _controls.TrackReset(DefaultVolumeReset, p => p.DefaultVolume == defaults.DefaultVolume,
@@ -83,6 +85,8 @@ public sealed partial class AudioSettingsPage : UserControl, ISettingsPage
             p => p with { NormalizeVolume = defaults.NormalizeVolume });
         _controls.TrackReset(AudioPitchReset, p => p.AudioPitchCorrection == defaults.AudioPitchCorrection,
             p => p with { AudioPitchCorrection = defaults.AudioPitchCorrection });
+        _controls.TrackReset(PauseOnAudioDisconnectReset, p => p.PauseOnAudioDisconnect == defaults.PauseOnAudioDisconnect,
+            p => p with { PauseOnAudioDisconnect = defaults.PauseOnAudioDisconnect });
     }
 
     public void Refresh(Preferences p)
@@ -99,6 +103,7 @@ public sealed partial class AudioSettingsPage : UserControl, ISettingsPage
         ToolTipService.SetToolTip(AudioLangStatusGlyph, null);
         NormalizeVolumeToggle.IsOn = p.NormalizeVolume;
         AudioPitchToggle.IsOn = p.AudioPitchCorrection;
+        PauseOnAudioDisconnectToggle.IsOn = p.PauseOnAudioDisconnect;
     }
 
     public void UpdateResetButtons(Preferences p) => _controls.UpdateResetButtons(p);

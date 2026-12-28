@@ -41,6 +41,8 @@ public sealed class MpvCommandValidatorTests
         var defaults = new PreferencesModel();
         Assert.Equal(IconStyleMode.Solid, defaults.IconStyle);
         Assert.Equal(new ShortcutKey("Ctrl+O"), defaults.ResolveKey(ShortcutAction.OpenFile));
+        Assert.Equal(new ShortcutKey("188"), defaults.ResolveKey(ShortcutAction.FrameBack));
+        Assert.Equal(new ShortcutKey("190"), defaults.ResolveKey(ShortcutAction.FrameForward));
         Assert.Equal(new ShortcutKey("Ctrl+W"), defaults.ResolveKey(ShortcutAction.CloseWindow));
 
         var legacy = new PreferencesModel
@@ -55,6 +57,8 @@ public sealed class MpvCommandValidatorTests
         PreferencesModel migrated = legacy.Normalize();
         Assert.Equal(PreferencesModel.CurrentShortcutsVersion, migrated.ShortcutsVersion);
         Assert.Equal(new ShortcutKey("Ctrl+O"), migrated.ResolveKey(ShortcutAction.OpenFile));
+        Assert.Equal(new ShortcutKey("188"), migrated.ResolveKey(ShortcutAction.FrameBack));
+        Assert.Equal(new ShortcutKey("190"), migrated.ResolveKey(ShortcutAction.FrameForward));
         Assert.Equal(new ShortcutKey("Ctrl+W"), migrated.ResolveKey(ShortcutAction.CloseWindow));
     }
 }

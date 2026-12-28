@@ -6,7 +6,7 @@ namespace Cero.Core.Preferences;
 /// <summary>Immutable user preferences snapshot. Call <see cref="Normalize"/> to clamp and repair values.</summary>
 public sealed record Preferences
 {
-    public const int CurrentShortcutsVersion = 8;
+    public const int CurrentShortcutsVersion = 9;
     public const string DefaultSubFont = "Segoe UI";
     public const string DefaultSubColor = "#FFFFFFFF";
 
@@ -53,6 +53,7 @@ public sealed record Preferences
     public string PreferredAudioLanguages { get; init; } = string.Empty;
     public bool NormalizeVolume { get; init; } = false;
     public bool AudioPitchCorrection { get; init; } = true;
+    public bool PauseOnAudioDisconnect { get; init; } = false;
     public string AudioDevice { get; init; } = "auto";
 
     // Subtitles (SubPos uses canonical mpv convention: 0 = top, 100 = bottom)
@@ -134,6 +135,8 @@ public sealed record Preferences
             ["Space"] = ShortcutAction.PlayPause,
             ["Left"] = ShortcutAction.SeekBack,
             ["Right"] = ShortcutAction.SeekForward,
+            ["188"] = ShortcutAction.FrameBack,     // VK_OEM_COMMA ','
+            ["190"] = ShortcutAction.FrameForward,  // VK_OEM_PERIOD '.'
             ["Up"] = ShortcutAction.VolumeUp,
             ["Down"] = ShortcutAction.VolumeDown,
             ["S"] = ShortcutAction.CycleSub,
