@@ -6,7 +6,7 @@ namespace Cero.Core.Preferences;
 /// <summary>Immutable user preferences snapshot. Call <see cref="Normalize"/> to clamp and repair values.</summary>
 public sealed record Preferences
 {
-    public const int CurrentShortcutsVersion = 7;
+    public const int CurrentShortcutsVersion = 8;
     public const string DefaultSubFont = "Segoe UI";
     public const string DefaultSubColor = "#FFFFFFFF";
 
@@ -117,6 +117,7 @@ public sealed record Preferences
     public bool ShowCtxAlwaysOnTop { get; init; } = false;
     public bool ShowCtxFullscreen { get; init; } = true;
     public bool ShowCtxShortcuts { get; init; } = false;
+    public bool ShowCtxOpenFile { get; init; } = false;
     public bool ShowCtxClose { get; init; } = true;
 
     // General
@@ -152,6 +153,7 @@ public sealed record Preferences
             ["Shift+Right"] = ShortcutAction.NextFile,
             ["P"] = ShortcutAction.TogglePlaylist,
             ["Ctrl+S"] = ShortcutAction.Screenshot,
+            ["Ctrl+O"] = ShortcutAction.OpenFile,
             ["Ctrl+I"] = ShortcutAction.OpenSettings,
             ["I"] = ShortcutAction.ToggleStats,
             ["T"] = ShortcutAction.ToggleAlwaysOnTop,

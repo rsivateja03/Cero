@@ -572,6 +572,7 @@ public sealed partial class SettingsWindow : Window
             new(ChipCtxAlwaysOnTop, p => p.ShowCtxAlwaysOnTop, (p, v) => p with { ShowCtxAlwaysOnTop = v }),
             new(ChipCtxFullscreen, p => p.ShowCtxFullscreen, (p, v) => p with { ShowCtxFullscreen = v }),
             new(ChipCtxShortcuts, p => p.ShowCtxShortcuts, (p, v) => p with { ShowCtxShortcuts = v }),
+            new(ChipCtxOpenFile, p => p.ShowCtxOpenFile, (p, v) => p with { ShowCtxOpenFile = v }),
             new(ChipCtxClose, p => p.ShowCtxClose, (p, v) => p with { ShowCtxClose = v })
         ];
         WireChips(_ctxMenuChips);

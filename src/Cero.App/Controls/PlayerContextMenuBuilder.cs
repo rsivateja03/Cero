@@ -29,6 +29,7 @@ public sealed record PlayerContextMenuActions(
     Action ToggleAlwaysOnTop,
     Action ToggleFullscreen,
     Action ToggleShortcutsOverlay,
+    Action OpenFile,
     Action OpenSettings,
     Action CloseWindow);
 
@@ -103,6 +104,9 @@ public static class PlayerContextMenuBuilder
 
         if (prefs.ShowCtxShortcuts)
             AddItem(items, "Keyboard shortcuts (?)", isEnabled: true, actions.ToggleShortcutsOverlay);
+
+        if (prefs.ShowCtxOpenFile)
+            AddItem(items, "Open file", isEnabled: true, actions.OpenFile);
 
         AddItem(items, "Settings", isEnabled: true, actions.OpenSettings);
 

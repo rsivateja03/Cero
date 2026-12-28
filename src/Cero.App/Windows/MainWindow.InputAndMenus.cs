@@ -357,8 +357,18 @@ public sealed partial class MainWindow
         RestoreKeyboardFocus();
     }
 
-    private async void BrowseEmptyState_Click(Hyperlink sender, HyperlinkClickEventArgs args)
+    private bool _isOpenFileDialogOpen;
+
+    private void BrowseEmptyState_Click(Hyperlink sender, HyperlinkClickEventArgs args) => OpenFileDialog();
+
+    private void OpenFileDialog() => _ = OpenFileDialogAsync();
+
+    private async Task OpenFileDialogAsync()
     {
+        if (_isClosing || _isOpenFileDialogOpen)
+            return;
+
+        _isOpenFileDialogOpen = true;
         try
         {
             var picker = new FileOpenPicker(AppWindow.Id);
@@ -373,10 +383,11 @@ public sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            AppLog.Error(nameof(MainWindow), "Empty-state browse failed", ex);
+            AppLog.Error(nameof(MainWindow), "Open file dialog failed", ex);
         }
         finally
         {
+            _isOpenFileDialogOpen = false;
             if (!_isClosing)
                 RestoreKeyboardFocus();
         }
@@ -438,6 +449,7 @@ public sealed partial class MainWindow
             ToggleAlwaysOnTop: ToggleAlwaysOnTop,
             ToggleFullscreen: _composer.Chrome.ToggleFullscreen,
             ToggleShortcutsOverlay: ToggleShortcutsOverlay,
+            OpenFile: OpenFileDialog,
             OpenSettings: () => OpenSettings(),
             CloseWindow: Close);
 

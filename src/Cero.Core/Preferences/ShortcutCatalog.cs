@@ -45,6 +45,7 @@ public static class ShortcutCatalog
         (ShortcutAction.NextFile, "Next file"),
         (ShortcutAction.TogglePlaylist, "Playlist"),
         (ShortcutAction.Screenshot, "Screenshot"),
+        (ShortcutAction.OpenFile, "Open file"),
         (ShortcutAction.OpenSettings, "Settings"),
         (ShortcutAction.ToggleStats, "Info"),
         (ShortcutAction.ToggleAlwaysOnTop, "Always on top"),
@@ -100,6 +101,7 @@ public static class ShortcutCatalog
                 new("Info", ShortcutAction.ToggleStats),
                 new("Shortcuts overlay", ShortcutAction.ToggleShortcutsOverlay),
                 new("Screenshot", ShortcutAction.Screenshot),
+                new("Open file", ShortcutAction.OpenFile),
                 new("Settings", ShortcutAction.OpenSettings),
                 new("Close window", ShortcutAction.CloseWindow)
             ],
@@ -145,6 +147,7 @@ public static class ShortcutCatalog
                 ShortcutAction.ToggleStats,
                 ShortcutAction.Screenshot,
                 ShortcutAction.ToggleShortcutsOverlay,
+                ShortcutAction.OpenFile,
                 ShortcutAction.OpenSettings,
                 ShortcutAction.CloseWindow))
     ];

@@ -131,6 +131,7 @@ public sealed partial class MainWindow : Window
             toggleShortcutsOverlay: ToggleShortcutsOverlay,
             closeShortcutsOverlayIfOpen: CloseShortcutsOverlayIfOpen,
             isShortcutsOverlayOpen: () => _isShortcutsOverlayOpen,
+            openFile: OpenFileDialog,
             openSettings: () => OpenSettings(),
             restoreFocus: RestoreKeyboardFocus);
 

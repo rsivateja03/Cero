@@ -1319,20 +1319,23 @@
                                         <ToggleButton x:Name="ChipCtxSeek" Content="Seek" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxPlaylist" Content="Playlist" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxAudio" Content="Audio" CornerRadius="{ThemeResource ControlCornerRadius}" />
-                                        <ToggleButton x:Name="ChipCtxAudioDevice" Content="Audio device" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipCtxAudioDevice" Content="Audio device" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxSubtitles" Content="Subtitles" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxChapters" Content="Chapters" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxShaders" Content="Shaders" CornerRadius="{ThemeResource ControlCornerRadius}" />
-                                        <ToggleButton x:Name="ChipCtxSpeed" Content="Speed" CornerRadius="{ThemeResource ControlCornerRadius}" />
-                                        <ToggleButton x:Name="ChipCtxScreenshot" Content="Screenshot" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton x:Name="ChipCtxSpeed" Content="Speed" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxScreenshot" Content="Screenshot" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxInfo" Content="Stats" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxAlwaysOnTop" Content="Always on top" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
                                         <ToggleButton x:Name="ChipCtxFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxShortcuts" Content="Shortcuts" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                        <ToggleButton x:Name="ChipCtxOpenFile" Content="Open file" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                         <ToggleButton x:Name="ChipCtxClose" Content="Close" CornerRadius="{ThemeResource ControlCornerRadius}" />
                                     </StackPanel>
                                 </StackPanel>

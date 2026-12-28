@@ -35,6 +35,7 @@ public sealed class KeyboardController
     private readonly Action _toggleAlwaysOnTop;
     private readonly Action _toggleShortcutsOverlay;
     private readonly Func<bool> _closeShortcutsOverlayIfOpen;
+    private readonly Action _openFile;
     private readonly Action _openSettings;
     private readonly Action _closeWindow;
 
@@ -56,6 +57,7 @@ public sealed class KeyboardController
         Action toggleAlwaysOnTop,
         Action toggleShortcutsOverlay,
         Func<bool> closeShortcutsOverlayIfOpen,
+        Action openFile,
         Action openSettings,
         Action closeWindow)
     {
@@ -73,6 +75,7 @@ public sealed class KeyboardController
         _toggleAlwaysOnTop = toggleAlwaysOnTop;
         _toggleShortcutsOverlay = toggleShortcutsOverlay;
         _closeShortcutsOverlayIfOpen = closeShortcutsOverlayIfOpen;
+        _openFile = openFile;
         _openSettings = openSettings;
         _closeWindow = closeWindow;
     }
@@ -145,7 +148,7 @@ public sealed class KeyboardController
     }
 
     private static bool IsEmptyStateAction(ShortcutAction action) =>
-        action is ShortcutAction.OpenSettings or ShortcutAction.CloseWindow;
+        action is ShortcutAction.OpenFile or ShortcutAction.OpenSettings or ShortcutAction.CloseWindow;
 
     private void ExecuteCustomShortcut(CustomShortcut custom)
     {
@@ -247,6 +250,9 @@ public sealed class KeyboardController
             case ShortcutAction.Screenshot:
                 if (_session.HasMedia && _engine.TakeScreenshot() is string savedPath)
                     _toast.Show($"Saved {savedPath}", icon: AppIconId.Screenshot);
+                break;
+            case ShortcutAction.OpenFile:
+                _openFile();
                 break;
             case ShortcutAction.OpenSettings:
                 _openSettings();

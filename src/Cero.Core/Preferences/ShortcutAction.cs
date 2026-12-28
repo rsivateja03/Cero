@@ -27,6 +27,7 @@ public enum ShortcutAction
     [JsonStringEnumMemberName("NextFile")] NextFile,
     [JsonStringEnumMemberName("TogglePlaylist")] TogglePlaylist,
     [JsonStringEnumMemberName("Screenshot")] Screenshot,
+    [JsonStringEnumMemberName("OpenFile")] OpenFile,
     [JsonStringEnumMemberName("OpenSettings")] OpenSettings,
     [JsonStringEnumMemberName("ToggleStats")] ToggleStats,
     [JsonStringEnumMemberName("ToggleAlwaysOnTop")] ToggleAlwaysOnTop,

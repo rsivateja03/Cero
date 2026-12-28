@@ -47,6 +47,7 @@ public sealed class ShortcutKeyTests
         Assert.Equal(WheelGestureAction.Volume, defaults.MouseWheelAction);
         Assert.Equal(WheelGestureAction.Seek, defaults.HorizontalWheelAction);
         Assert.Equal(new ShortcutKey("P"), defaults.ResolveKey(ShortcutAction.TogglePlaylist));
+        Assert.Equal(new ShortcutKey("Ctrl+O"), defaults.ResolveKey(ShortcutAction.OpenFile));
 
         Assert.False(defaults.ShowShadersButton);
 
@@ -66,6 +67,7 @@ public sealed class ShortcutKeyTests
         Assert.False(defaults.ShowCtxScreenshot);
         Assert.False(defaults.ShowCtxAlwaysOnTop);
         Assert.False(defaults.ShowCtxShortcuts);
+        Assert.False(defaults.ShowCtxOpenFile);
     }
 
     [Fact]

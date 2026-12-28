@@ -94,6 +94,7 @@ public sealed class PlayerComposer : IDisposable
         Action toggleShortcutsOverlay,
         Func<bool> closeShortcutsOverlayIfOpen,
         Func<bool> isShortcutsOverlayOpen,
+        Action openFile,
         Action openSettings,
         Action restoreFocus)
     {
@@ -225,6 +226,7 @@ public sealed class PlayerComposer : IDisposable
             toggleAlwaysOnTop,
             toggleShortcutsOverlay,
             closeShortcutsOverlayIfOpen,
+            openFile,
             openSettings,
             closeWindow: window.Close);
 
