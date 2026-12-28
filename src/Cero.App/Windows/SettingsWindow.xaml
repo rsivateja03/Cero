@@ -629,16 +629,17 @@
                                 </controls:SettingsCard>
 
                                 <controls:SettingsCard
+                                    x:Name="ToneMappingCard"
                                     HorizontalAlignment="Stretch"
                                     Header="SDR tone-mapping"
                                     Description="Algorithm used when converting HDR video for SDR displays.">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <ComboBox x:Name="ToneMappingCombo" Width="170">
+                                            <ComboBoxItem Content="auto" Tag="Auto" />
                                             <ComboBoxItem Content="spline" Tag="Spline" />
                                             <ComboBoxItem Content="bt.2446a" Tag="Bt2446a" />
                                             <ComboBoxItem Content="reinhard" Tag="Reinhard" />
                                             <ComboBoxItem Content="clip" Tag="Clip" />
-                                            <ComboBoxItem Content="auto" Tag="Auto" />
                                         </ComboBox>
                                         <Button x:Name="ToneMappingReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
                                     </StackPanel>

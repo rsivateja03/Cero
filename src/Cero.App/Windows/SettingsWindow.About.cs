@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
@@ -13,6 +14,19 @@ namespace Cero.App.Windows;
 /// <summary>Backup/restore, reset all, diagnostics folders, and multi-window reload controls for SettingsWindow.</summary>
 public sealed partial class SettingsWindow
 {
+    private static string GetAppDisplayVersion()
+    {
+        Assembly assembly = typeof(SettingsWindow).Assembly;
+        string? info = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(info))
+        {
+            int plus = info.IndexOf('+');
+            return plus > 0 ? info[..plus] : info;
+        }
+
+        return assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+    }
+
     private async void ResetAllSettings_Click(object sender, RoutedEventArgs e)
     {
         if (_isClosed)
@@ -83,7 +97,7 @@ public sealed partial class SettingsWindow
             if (file is null || string.IsNullOrWhiteSpace(file.Path) || _isClosed)
                 return;
 
-            string appVersion = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+            string appVersion = GetAppDisplayVersion();
             string settingsJson = _store.ExportJson();
             BackupArchive.Export(file.Path, settingsJson, AppPaths.ShadersDirectory, AppPaths.FontsDirectory, appVersion);
             if (_isClosed)

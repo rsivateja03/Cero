@@ -444,7 +444,7 @@ public sealed class PreferencesStore : IDisposable
         }
         catch (Exception ex)
         {
-            AppLog.Error(LogLayer.Core, nameof(PreferencesStore), "Settings file unreadable, backing up and using defaults", ex);
+            AppLog.Warn(LogLayer.Core, nameof(PreferencesStore), "Settings file unreadable, backing up and using defaults", ex);
             BackupCorruptFile();
             rawJson = null;
             return new PreferencesModel().Normalize();

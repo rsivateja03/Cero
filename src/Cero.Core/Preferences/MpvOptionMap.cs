@@ -34,6 +34,14 @@ public static class MpvOptionMap
         _ => "spline"
     };
 
+    /// <summary>Reports whether <paramref name="mode"/> is supported by the given video output backend.</summary>
+    public static bool IsSupportedBy(this ToneMapping mode, VideoOutputMode videoOutput) =>
+        videoOutput == VideoOutputMode.GpuNext || mode is ToneMapping.Auto or ToneMapping.Reinhard or ToneMapping.Clip;
+
+    /// <summary>Falls back to <see cref="ToneMapping.Auto"/> when <paramref name="mode"/> is unsupported on <paramref name="videoOutput"/>.</summary>
+    public static ToneMapping ResolveFor(this ToneMapping mode, VideoOutputMode videoOutput) =>
+        mode.IsSupportedBy(videoOutput) ? mode : ToneMapping.Auto;
+
     public static string ToMpvValue(this VideoOutputMode mode) => mode switch
     {
         VideoOutputMode.Gpu => "gpu",

@@ -5,7 +5,7 @@ A clean, Native AOT **WinUI 3 + `libmpv`** video player for Windows x64.
 ## Highlights
 - **Direct D3D11 `gpu-next` playback:** HDR tone-mapping, optional HDR passthrough, hardware decoding (`auto-safe`), deinterlacing, display-refresh sync, motion interpolation, and stackable GLSL shaders (`G` to cycle).
 - **Modern Windows 11 chrome:** Edge gradient, solid panel, and floating pill OSD layouts; custom top bar; translucent Stats/Info HUD (`I`); live timeline hover & drag timestamp pill; smooth fade animations; Fluent icons (`Outlined` / `Solid`).
-- **Smart windowing:** Hardcoded `80%` default launch size, optional `Fit window to video aspect ratio` with container-header pre-sizing and `WM_SIZING` aspect locking, `Remember window position & size`, and per-instance `Always on top` (`T`).
+- **Smart windowing:** Hardcoded `85%` default launch size, optional `Fit window to video aspect ratio` with container-header pre-sizing and `WM_SIZING` aspect locking, `Remember window position & size`, and per-instance `Always on top` (`T`).
 - **Library & input UX:** Folder drop playlists (`P`, natural sorting), external audio/subtitle drop, custom subtitle fonts & styling, audio device switching, customizable right-click menu, Precision Touchpad / wheel gestures, and customizable keyboard shortcuts (`?` overlay) with validated custom mpv commands.
 - **OS integration:** Windows `SystemMediaTransportControls` (SMTC), `ITaskbarList3` taskbar thumbnail buttons, Windows Default Apps registration (`Open Default apps` button), optional single-instance mode, multi-instance live settings sync, `.backup` export/import, and layer-split rotating logs (`%LOCALAPPDATA%\Cero\logs\`).
 

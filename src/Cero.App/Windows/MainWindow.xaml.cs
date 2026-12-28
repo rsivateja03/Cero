@@ -198,7 +198,7 @@ public sealed partial class MainWindow : Window
         }
         else if (launchPrefs.RememberWindowPosition)
         {
-            // Remembered window size takes priority over the default 80% size even when FitWindowToVideo is on.
+            // Remembered window size takes priority over the default 85% size even when FitWindowToVideo is on.
             _ = _composer.Chrome.ApplySavedBounds(
                 launchPrefs.SavedWindowX, launchPrefs.SavedWindowY, launchPrefs.SavedWindowWidth, launchPrefs.SavedWindowHeight, applySize: true);
         }

@@ -617,8 +617,9 @@ public sealed class MpvEngine : IMediaEngine
         string prefix = MpvUtf8.Read(message.Prefix) ?? "libmpv";
         string level = MpvUtf8.Read(message.Level) ?? "warn";
 
-        // Composition swap chains have no HWND, so DXGI's output query always fails once on gpu-next init.
-        if (string.Equals(prefix, "vo/gpu-next/d3d11", StringComparison.OrdinalIgnoreCase) &&
+        // Composition swap chains have no HWND, so DXGI's output query always fails once on d3d11 vo init.
+        if ((string.Equals(prefix, "vo/gpu-next/d3d11", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(prefix, "vo/gpu/d3d11", StringComparison.OrdinalIgnoreCase)) &&
             text.Contains("Failed to query swap chain's output information", StringComparison.OrdinalIgnoreCase))
         {
             AppLog.Debug(LogLayer.Mpv, prefix, $"{text} (expected in composition mode)");

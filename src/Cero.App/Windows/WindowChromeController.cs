@@ -40,7 +40,7 @@ public sealed class WindowChromeController : IDisposable
     public event Action<uint>? TaskbarButtonClicked;
     public Action<IntPtr>? RawInputHandler { get; set; }
 
-    public const double DefaultAutofitFraction = 0.80;
+    public const double DefaultAutofitFraction = 0.85;
     public bool FitWindowToVideo => _fitWindowToVideo;
     public bool HasCustomWindowSize => _hasCustomWindowSize;
     public bool IsFullscreen => _window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;

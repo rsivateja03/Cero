@@ -129,7 +129,7 @@ public sealed partial class SettingsWindow : Window
 
         NavReloadLabel.Visibility = Visibility.Collapsed;
         NavReloadAccentLabel.Visibility = Visibility.Collapsed;
-        string appVersion = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+        string appVersion = GetAppDisplayVersion();
         AboutVersionCard.Description = $"Version {appVersion}";
 
         WireControls();
@@ -639,7 +639,7 @@ public sealed partial class SettingsWindow : Window
             p => p with { HdrPassthrough = Defaults.HdrPassthrough });
         TrackReset(HdrComputePeakReset, p => p.HdrComputePeak == Defaults.HdrComputePeak,
             p => p with { HdrComputePeak = Defaults.HdrComputePeak });
-        TrackReset(ToneMappingReset, p => p.ToneMapping == Defaults.ToneMapping,
+        TrackReset(ToneMappingReset, p => p.ToneMapping.ResolveFor(p.VideoOutput) == Defaults.ToneMapping,
             p => p with { ToneMapping = Defaults.ToneMapping });
         TrackReset(BlurVideoEdgesReset, p => p.BlurVideoEdges == Defaults.BlurVideoEdges,
             p => p with { BlurVideoEdges = Defaults.BlurVideoEdges });
@@ -814,7 +814,7 @@ public sealed partial class SettingsWindow : Window
             SelectTag(DeinterlaceCombo, p.Deinterlace.ToString());
             HdrToggle.IsOn = p.HdrPassthrough;
             HdrComputePeakToggle.IsOn = p.HdrComputePeak;
-            SelectTag(ToneMappingCombo, p.ToneMapping.ToString());
+            SelectTag(ToneMappingCombo, p.ToneMapping.ResolveFor(p.VideoOutput).ToString());
             BlurVideoEdgesToggle.IsOn = p.BlurVideoEdges;
             EdgeBlurRadiusSlider.Value = p.EdgeBlurRadius;
             DisplayResampleToggle.IsOn = p.DisplayResample;
@@ -997,6 +997,31 @@ public sealed partial class SettingsWindow : Window
             ? "Fills black letterbox and pillarbox bars with a blurred copy of the video."
             : "Requires Video renderer set to gpu-next (reload player after switching).";
         SetFadeVisible(EdgeBlurRadiusCard, supportsEdgeBlur && p.BlurVideoEdges, animate);
+
+        bool wasLoadingTone = _loading;
+        _loading = true;
+        try
+        {
+            foreach (object? rawItem in ToneMappingCombo.Items)
+            {
+                if (rawItem is ComboBoxItem item &&
+                    item.Tag is string tag &&
+                    Enum.TryParse(tag, out ToneMapping tone))
+                {
+                    item.Visibility = tone.IsSupportedBy(p.VideoOutput) ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+
+            SelectTag(ToneMappingCombo, p.ToneMapping.ResolveFor(p.VideoOutput).ToString());
+        }
+        finally
+        {
+            _loading = wasLoadingTone;
+        }
+
+        ToneMappingCard.Description = p.VideoOutput == VideoOutputMode.GpuNext
+            ? "Algorithm used when converting HDR video for SDR displays. Auto selects spline on gpu-next."
+            : "Auto selects bt.2390 on gpu. spline and bt.2446a require gpu-next.";
 
         bool canInterpolate = p.DisplayResample;
         InterpolationCard.IsEnabled = canInterpolate;

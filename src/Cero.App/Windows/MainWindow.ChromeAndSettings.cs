@@ -283,25 +283,41 @@ public sealed partial class MainWindow
 
     private void OnSwapChainChanged(IntPtr swapChainPtr)
     {
-        DispatcherQueue.TryEnqueue(() =>
+        // Retain a COM reference on the mpv event thread before crossing to the UI thread
+        // so libmpv replacing or destroying the swap chain cannot leave a dangling pointer.
+        if (swapChainPtr != IntPtr.Zero)
+            Marshal.AddRef(swapChainPtr);
+
+        bool enqueued = DispatcherQueue.TryEnqueue(() =>
         {
-            if (_isClosing || swapChainPtr == _currentSwapChainPtr)
-                return;
-
-            if (!_isPanelLoaded)
+            try
             {
-                if (_pendingSwapChainPtr != swapChainPtr)
-                {
-                    if (swapChainPtr != IntPtr.Zero)
-                        Marshal.AddRef(swapChainPtr);
-                    ReleaseSwapChainPtr(ref _pendingSwapChainPtr);
-                    _pendingSwapChainPtr = swapChainPtr;
-                }
-                return;
-            }
+                if (_isClosing || swapChainPtr == _currentSwapChainPtr)
+                    return;
 
-            AttachSwapChain(swapChainPtr);
+                if (!_isPanelLoaded)
+                {
+                    if (_pendingSwapChainPtr != swapChainPtr)
+                    {
+                        if (swapChainPtr != IntPtr.Zero)
+                            Marshal.AddRef(swapChainPtr);
+                        ReleaseSwapChainPtr(ref _pendingSwapChainPtr);
+                        _pendingSwapChainPtr = swapChainPtr;
+                    }
+                    return;
+                }
+
+                AttachSwapChain(swapChainPtr);
+            }
+            finally
+            {
+                if (swapChainPtr != IntPtr.Zero)
+                    Marshal.Release(swapChainPtr);
+            }
         });
+
+        if (!enqueued && swapChainPtr != IntPtr.Zero)
+            Marshal.Release(swapChainPtr);
     }
 
     private void AttachSwapChain(IntPtr swapChainPtr)

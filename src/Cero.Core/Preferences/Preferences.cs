@@ -36,7 +36,7 @@ public sealed record Preferences
     public DeinterlaceMode Deinterlace { get; init; } = DeinterlaceMode.Auto;
     public bool HdrPassthrough { get; init; } = false;
     public bool HdrComputePeak { get; init; } = true; // true = "auto" (mpv default), false = "no"
-    public ToneMapping ToneMapping { get; init; } = ToneMapping.Spline;
+    public ToneMapping ToneMapping { get; init; } = ToneMapping.Auto;
     public bool BlurVideoEdges { get; init; } = false;
     public int EdgeBlurRadius { get; init; } = 20;
     public bool DisplayResample { get; init; } = false;
@@ -250,7 +250,7 @@ public sealed record Preferences
             VideoProfile = Enum.IsDefined(VideoProfile) ? VideoProfile : VideoProfileMode.Default,
             HwDecode = Enum.IsDefined(HwDecode) ? HwDecode : HwDecodeMode.AutoSafe,
             Deinterlace = Enum.IsDefined(Deinterlace) ? Deinterlace : DeinterlaceMode.Auto,
-            ToneMapping = Enum.IsDefined(ToneMapping) ? ToneMapping : ToneMapping.Spline,
+            ToneMapping = Enum.IsDefined(ToneMapping) ? ToneMapping : ToneMapping.Auto,
             InterpolationFilter = Enum.IsDefined(InterpolationFilter) ? InterpolationFilter : InterpolationFilter.Oversample,
             StatsDisplayMode = Enum.IsDefined(StatsDisplayMode) ? StatsDisplayMode : StatsDisplayMode.Toggle,
             OsdLayout = Enum.IsDefined(OsdLayout) ? OsdLayout : OsdLayoutMode.EdgeGradient,

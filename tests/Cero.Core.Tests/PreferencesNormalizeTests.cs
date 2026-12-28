@@ -108,6 +108,24 @@ public sealed class PreferencesNormalizeTests : IDisposable
         Assert.Equal("clip", ToneMapping.Clip.ToMpvValue());
         Assert.Equal("auto", ToneMapping.Auto.ToMpvValue());
 
+        Assert.Equal(ToneMapping.Auto, new PreferencesModel().ToneMapping);
+        Assert.Equal(ToneMapping.Auto, (new PreferencesModel { ToneMapping = (ToneMapping)99 }).Normalize().ToneMapping);
+
+        Assert.True(ToneMapping.Spline.IsSupportedBy(VideoOutputMode.GpuNext));
+        Assert.True(ToneMapping.Bt2446a.IsSupportedBy(VideoOutputMode.GpuNext));
+        Assert.False(ToneMapping.Spline.IsSupportedBy(VideoOutputMode.Gpu));
+        Assert.False(ToneMapping.Bt2446a.IsSupportedBy(VideoOutputMode.Gpu));
+        Assert.True(ToneMapping.Auto.IsSupportedBy(VideoOutputMode.Gpu));
+        Assert.True(ToneMapping.Reinhard.IsSupportedBy(VideoOutputMode.Gpu));
+        Assert.True(ToneMapping.Clip.IsSupportedBy(VideoOutputMode.Gpu));
+
+        Assert.Equal(ToneMapping.Spline, ToneMapping.Spline.ResolveFor(VideoOutputMode.GpuNext));
+        Assert.Equal(ToneMapping.Bt2446a, ToneMapping.Bt2446a.ResolveFor(VideoOutputMode.GpuNext));
+        Assert.Equal(ToneMapping.Auto, ToneMapping.Spline.ResolveFor(VideoOutputMode.Gpu));
+        Assert.Equal(ToneMapping.Auto, ToneMapping.Bt2446a.ResolveFor(VideoOutputMode.Gpu));
+        Assert.Equal(ToneMapping.Reinhard, ToneMapping.Reinhard.ResolveFor(VideoOutputMode.Gpu));
+        Assert.Equal(ToneMapping.Clip, ToneMapping.Clip.ResolveFor(VideoOutputMode.Gpu));
+
         Assert.Equal("gpu-next", VideoOutputMode.GpuNext.ToMpvValue());
         Assert.Equal("gpu", VideoOutputMode.Gpu.ToMpvValue());
         Assert.Equal("default", VideoProfileMode.Default.ToMpvValue());

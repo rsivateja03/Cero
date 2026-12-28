@@ -19,7 +19,7 @@ public static class MpvSettingsSync
         engine.SetProperty("deinterlace", preferences.Deinterlace.ToMpvValue());
         engine.SetPropertyFlag("target-colorspace-hint", preferences.HdrPassthrough);
         engine.SetProperty("hdr-compute-peak", preferences.HdrComputePeak ? "auto" : "no");
-        engine.SetProperty("tone-mapping", preferences.ToneMapping.ToMpvValue());
+        engine.SetProperty("tone-mapping", preferences.ToneMapping.ResolveFor(preferences.VideoOutput).ToMpvValue());
         bool canBlurEdges = preferences.VideoOutput == VideoOutputMode.GpuNext && preferences.BlurVideoEdges;
         engine.SetProperty("border-background", canBlurEdges ? "blur" : "color");
         engine.SetPropertyInt64("background-blur-radius", preferences.EdgeBlurRadius);
