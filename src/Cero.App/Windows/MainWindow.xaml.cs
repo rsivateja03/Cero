@@ -113,6 +113,8 @@ public sealed partial class MainWindow : Window
             durationText: DurationText,
             seekPreviewCard: SeekPreviewCard,
             seekPreviewTransform: SeekPreviewTransform,
+            seekPreviewThumbHost: SeekPreviewThumbHost,
+            seekPreviewSwapChainPanel: SeekPreviewSwapChainPanel,
             seekPreviewChapterText: SeekPreviewChapterText,
             seekPreviewTimeText: SeekPreviewTimeText,
             audioTrackButton: AudioTrackButton,

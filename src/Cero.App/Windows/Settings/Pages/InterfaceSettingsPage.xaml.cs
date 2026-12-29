@@ -40,6 +40,8 @@ public sealed partial class InterfaceSettingsPage : UserControl, ISettingsPage
         };
         ShowChapterToggle.Toggled += (_, _) =>
             ctx.UpdatePref(p => p with { ShowChapterInTitleBar = ShowChapterToggle.IsOn });
+        ShowSeekThumbnailsToggle.Toggled += (_, _) =>
+            ctx.UpdatePref(p => p with { ShowSeekThumbnails = ShowSeekThumbnailsToggle.IsOn });
         KeepOsdOnPauseToggle.Toggled += (_, _) =>
             ctx.UpdatePref(p => p with { KeepOsdOnPause = KeepOsdOnPauseToggle.IsOn });
 
@@ -91,6 +93,8 @@ public sealed partial class InterfaceSettingsPage : UserControl, ISettingsPage
             p => p with { IconStyle = defaults.IconStyle });
         _controls.TrackReset(ShowChapterReset, p => p.ShowChapterInTitleBar == defaults.ShowChapterInTitleBar,
             p => p with { ShowChapterInTitleBar = defaults.ShowChapterInTitleBar });
+        _controls.TrackReset(ShowSeekThumbnailsReset, p => p.ShowSeekThumbnails == defaults.ShowSeekThumbnails,
+            p => p with { ShowSeekThumbnails = defaults.ShowSeekThumbnails });
         _controls.TrackReset(KeepOsdOnPauseReset, p => p.KeepOsdOnPause == defaults.KeepOsdOnPause,
             p => p with { KeepOsdOnPause = defaults.KeepOsdOnPause });
         _controls.TrackReset(OsdDelayReset, p => Math.Abs(p.OsdHideDelaySeconds - defaults.OsdHideDelaySeconds) < 0.001,
@@ -114,6 +118,7 @@ public sealed partial class InterfaceSettingsPage : UserControl, ISettingsPage
         FloatingPillLengthSlider.Value = p.FloatingPillLengthPercent;
         SettingsPageHelpers.SelectTag(IconStyleCombo, p.IconStyle.ToString());
         ShowChapterToggle.IsOn = p.ShowChapterInTitleBar;
+        ShowSeekThumbnailsToggle.IsOn = p.ShowSeekThumbnails;
         KeepOsdOnPauseToggle.IsOn = p.KeepOsdOnPause;
         foreach (BoolChipBinding binding in _osdButtonChips)
             binding.Chip.IsChecked = binding.Getter(p);

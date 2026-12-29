@@ -81,6 +81,7 @@ public sealed record Preferences
     public StatsDisplayMode StatsDisplayMode { get; init; } = StatsDisplayMode.Toggle;
     public double StatsHideDelaySeconds { get; init; } = 5.0;
     public bool ShowChapterInTitleBar { get; init; } = true;
+    public bool ShowSeekThumbnails { get; init; } = false;
     public bool FitWindowToVideo { get; init; } = false;
     public bool RememberWindowPosition { get; init; } = false;
     public int? SavedWindowX { get; init; }

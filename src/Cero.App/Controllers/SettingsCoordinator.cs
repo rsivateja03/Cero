@@ -20,6 +20,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly StatsOverlay _stats;
     private readonly ToastController _toast;
     private readonly TransportController _transport;
+    private readonly TimelineController _timeline;
     private readonly VolumeController _volume;
     private readonly TrackController _tracks;
     private readonly PlaylistController _playlist;
@@ -43,6 +44,7 @@ public sealed class SettingsCoordinator : IDisposable
         StatsOverlay stats,
         ToastController toast,
         TransportController transport,
+        TimelineController timeline,
         VolumeController volume,
         TrackController tracks,
         PlaylistController playlist,
@@ -61,6 +63,7 @@ public sealed class SettingsCoordinator : IDisposable
         _stats = stats;
         _toast = toast;
         _transport = transport;
+        _timeline = timeline;
         _volume = volume;
         _tracks = tracks;
         _playlist = playlist;
@@ -120,6 +123,7 @@ public sealed class SettingsCoordinator : IDisposable
         _osd.ApplyLayout(prefs.OsdLayout);
         _osd.ApplyFloatingPillLength(prefs.FloatingPillLengthPercent);
         _osd.SetShowChapter(prefs.ShowChapterInTitleBar);
+        _timeline.SetThumbnailsEnabled(prefs.ShowSeekThumbnails);
         _topBar.ApplyOpacityPreferences(prefs.EdgeGradientOpacityPercent, prefs.PanelSurfaceOpacityPercent);
         _topBar.ApplyLayout(prefs.OsdLayout);
         _topBar.SetHideDelay(osdDelay);

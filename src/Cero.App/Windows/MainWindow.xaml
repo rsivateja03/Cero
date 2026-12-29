@@ -508,7 +508,7 @@
             </Grid>
         </Border>
 
-        <!-- Seekbar Hover & Drag Preview Card (timestamp always on; optional chapter name) -->
+        <!-- Seekbar Hover & Drag Preview Card (timestamp always on; optional chapter name & GPU preview thumbnail) -->
         <Border
             x:Name="SeekPreviewCard"
             HorizontalAlignment="Left"
@@ -519,28 +519,43 @@
             BorderBrush="{ThemeResource PlayerSurfaceBorderBrush}"
             BorderThickness="1"
             CornerRadius="{StaticResource OverlayCornerRadius}"
-            Padding="4,2,4,2">
+            Padding="4">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="SeekPreviewTransform" />
             </Border.RenderTransform>
-            <StackPanel Spacing="1" HorizontalAlignment="Center" Margin="5,1,5,1">
-                <TextBlock
-                    x:Name="SeekPreviewChapterText"
+            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                <Border
+                    x:Name="SeekPreviewThumbHost"
+                    Width="200"
+                    Height="112"
+                    Background="Black"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
                     Visibility="Collapsed"
-                    FontSize="12"
-                    Foreground="{ThemeResource PlayerChapterBrush}"
-                    HorizontalAlignment="Center"
-                    TextTrimming="CharacterEllipsis"
-                    MaxWidth="260"
-                    MaxLines="1" />
-                <TextBlock
-                    x:Name="SeekPreviewTimeText"
-                    Text="00:00"
-                    FontSize="12"
-                    FontWeight="Medium"
-                    Foreground="{ThemeResource PlayerToastTextBrush}"
-                    HorizontalAlignment="Center"
-                    Typography.NumeralAlignment="Tabular" />
+                    IsHitTestVisible="False">
+                    <SwapChainPanel
+                        x:Name="SeekPreviewSwapChainPanel"
+                        Opacity="0"
+                        IsHitTestVisible="False" />
+                </Border>
+                <StackPanel Spacing="1" HorizontalAlignment="Center" Margin="5,0,5,0">
+                    <TextBlock
+                        x:Name="SeekPreviewChapterText"
+                        Visibility="Collapsed"
+                        FontSize="12"
+                        Foreground="{ThemeResource PlayerChapterBrush}"
+                        HorizontalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        MaxWidth="260"
+                        MaxLines="1" />
+                    <TextBlock
+                        x:Name="SeekPreviewTimeText"
+                        Text="00:00"
+                        FontSize="12"
+                        FontWeight="Medium"
+                        Foreground="{ThemeResource PlayerToastTextBrush}"
+                        HorizontalAlignment="Center"
+                        Typography.NumeralAlignment="Tabular" />
+                </StackPanel>
             </StackPanel>
         </Border>
 

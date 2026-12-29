@@ -632,6 +632,13 @@ public sealed class MpvEngine : IMediaEngine
             return;
         }
 
+        // Harmless bitstream warning that floods Debug mpv.log during rapid seeking on dual-RPU Dolby Vision files.
+        if (string.Equals(prefix, "ffmpeg/video", StringComparison.OrdinalIgnoreCase) &&
+            text.Contains("Multiple Dolby Vision RPUs found in one AU", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
         if (string.Equals(level, "fatal", StringComparison.OrdinalIgnoreCase))
             AppLog.Fatal(LogLayer.Mpv, prefix, text);
         else if (string.Equals(level, "error", StringComparison.OrdinalIgnoreCase))

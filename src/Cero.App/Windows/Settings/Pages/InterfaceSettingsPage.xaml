@@ -82,6 +82,16 @@
                 </StackPanel>
             </controls:SettingsCard>
 
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="Seek bar preview thumbnails"
+                Description="Show live keyframe previews while hovering or dragging the seek bar (uses an extra decoder context).">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ToggleSwitch x:Name="ShowSeekThumbnailsToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                    <Button x:Name="ShowSeekThumbnailsReset" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
+
             <TextBlock Text="Controls &amp; Visibility" Style="{StaticResource SectionHeadingStyle}" />
 
             <controls:SettingsCard

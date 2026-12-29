@@ -18,6 +18,8 @@ public sealed class TimelineController : IDisposable
     private const double SliderThumbInsetDip = 9.0;
     private const double PreviewHorizontalMarginDip = 8.0;
     private const double PreviewGapDip = 8.0;
+    private const double PreviewMaxWidthDip = 200.0;
+    private const double PreviewMaxHeightDip = 112.0;
 
     private readonly IMediaEngine _engine;
     private readonly PlayerSession _session;
@@ -28,6 +30,8 @@ public sealed class TimelineController : IDisposable
     private readonly TextBlock _durationText;
     private readonly Border _previewCard;
     private readonly TranslateTransform _previewTransform;
+    private readonly Border _previewThumbHost;
+    private readonly SwapChainPanel _previewSwapChainPanel;
     private readonly TextBlock _previewChapterText;
     private readonly TextBlock _previewTimeText;
     private readonly OsdController _osd;
@@ -40,12 +44,24 @@ public sealed class TimelineController : IDisposable
     private readonly PointerEventHandler _movedHandler;
     private readonly PointerEventHandler _exitedHandler;
 
+    private SeekThumbnailEngine? _thumbnailEngine;
     private IReadOnlyList<ChapterItem> _chapters = [];
+    private int _videoWidth;
+    private int _videoHeight;
     private int _lastElapsedWholeSeconds = -1;
     private int _lastMeasureTextLen = -1;
     private string _lastMeasureChapterTitle = string.Empty;
+    private bool _lastMeasureThumbVisible;
+    private double _lastMeasureThumbW;
+    private double _lastMeasureThumbH;
     private double _cachedCardWidth;
     private double _cachedCardHeight;
+    private Point _cachedSliderOrigin;
+    private bool _hasCachedSliderOrigin;
+    private string? _lastThumbPath;
+    private int _lastThumbPhysW;
+    private int _lastThumbPhysH;
+    private bool _thumbnailsEnabled;
     private bool _isUpdatingFromEngine;
     private bool _scrubPausedEngine;
     private double _pressPointerX;
@@ -61,6 +77,8 @@ public sealed class TimelineController : IDisposable
         TextBlock durationText,
         Border previewCard,
         TranslateTransform previewTransform,
+        Border previewThumbHost,
+        SwapChainPanel previewSwapChainPanel,
         TextBlock previewChapterText,
         TextBlock previewTimeText,
         OsdController osd,
@@ -75,6 +93,8 @@ public sealed class TimelineController : IDisposable
         _durationText = durationText;
         _previewCard = previewCard;
         _previewTransform = previewTransform;
+        _previewThumbHost = previewThumbHost;
+        _previewSwapChainPanel = previewSwapChainPanel;
         _previewChapterText = previewChapterText;
         _previewTimeText = previewTimeText;
         _osd = osd;
@@ -96,19 +116,52 @@ public sealed class TimelineController : IDisposable
         _engine.TimePosChanged += OnEngineTimePosChanged;
         _engine.DurationChanged += OnEngineDurationChanged;
         _engine.ChaptersChanged += OnEngineChaptersChanged;
+        _engine.VideoSizeChanged += OnEngineVideoSizeChanged;
         _engine.PlaybackRestarted += OnEnginePlaybackRestarted;
         _engine.FileLoaded += OnEngineFileLoaded;
         _engine.FileEnded += OnEngineFileEnded;
         _osd.VisibilityChanged += OnOsdVisibilityChanged;
     }
 
-    public void HidePreview() => _previewCard.Visibility = Visibility.Collapsed;
+    public void SetThumbnailsEnabled(bool enabled)
+    {
+        if (_thumbnailsEnabled == enabled)
+            return;
+
+        _thumbnailsEnabled = enabled;
+        if (!enabled)
+        {
+            _previewThumbHost.Visibility = Visibility.Collapsed;
+            _thumbnailEngine?.Dispose();
+            _thumbnailEngine = null;
+            _cachedCardWidth = 0;
+            _lastMeasureThumbVisible = false;
+            _lastThumbPath = null;
+            _lastThumbPhysW = 0;
+            _lastThumbPhysH = 0;
+            _hasCachedSliderOrigin = false;
+        }
+    }
+
+    public void HidePreview()
+    {
+        _hasCachedSliderOrigin = false;
+        if (_previewCard.Visibility != Visibility.Collapsed)
+            _previewCard.Visibility = Visibility.Collapsed;
+    }
 
     public void Reset()
     {
         ClearSeekAndScrubState();
         _chapters = [];
+        _videoWidth = 0;
+        _videoHeight = 0;
         _lastElapsedWholeSeconds = -1;
+        _lastThumbPath = null;
+        _lastThumbPhysW = 0;
+        _lastThumbPhysH = 0;
+        _thumbnailEngine?.ClearMedia();
+        _previewThumbHost.Visibility = Visibility.Collapsed;
         _osd.SetScrubbing(false);
         HidePreview();
 
@@ -135,6 +188,10 @@ public sealed class TimelineController : IDisposable
 
             // Keep _chapters populated here because libmpv emits ChaptersChanged before FileLoaded.
             ClearSeekAndScrubState();
+            _lastThumbPath = null;
+            _lastThumbPhysW = 0;
+            _lastThumbPhysH = 0;
+            _thumbnailEngine?.ClearMedia();
             _osd.SetScrubbing(false);
             HidePreview();
         });
@@ -149,8 +206,26 @@ public sealed class TimelineController : IDisposable
 
             ClearSeekAndScrubState();
             _chapters = [];
+            _videoWidth = 0;
+            _videoHeight = 0;
+            _lastThumbPath = null;
+            _lastThumbPhysW = 0;
+            _lastThumbPhysH = 0;
+            _thumbnailEngine?.ClearMedia();
             _osd.SetScrubbing(false);
             HidePreview();
+        });
+    }
+
+    private void OnEngineVideoSizeChanged(int width, int height)
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_disposed || width <= 0 || height <= 0)
+                return;
+
+            _videoWidth = width;
+            _videoHeight = height;
         });
     }
 
@@ -192,6 +267,7 @@ public sealed class TimelineController : IDisposable
     {
         if (isVisible && !_coalescer.IsScrubbing && !_coalescer.IsInFlightActive(DateTimeOffset.UtcNow) && !_disposed)
             ApplyDisplayedPosition(_session.PositionSeconds, forceFormat: true);
+        _hasCachedSliderOrigin = false;
     }
 
     private void OnEngineTimePosChanged(double positionSeconds)
@@ -351,21 +427,48 @@ public sealed class TimelineController : IDisposable
         string chapterTitle = ChapterListParser.FindTitleAt(_chapters, seconds) ?? string.Empty;
 
         _previewTimeText.Text = text;
-        if (chapterTitle.Length > 0)
+        if (!string.Equals(_lastMeasureChapterTitle, chapterTitle, StringComparison.Ordinal))
         {
-            _previewChapterText.Text = chapterTitle;
-            _previewChapterText.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            _previewChapterText.Text = string.Empty;
-            _previewChapterText.Visibility = Visibility.Collapsed;
+            if (chapterTitle.Length > 0)
+            {
+                _previewChapterText.Text = chapterTitle;
+                if (_previewChapterText.Visibility != Visibility.Visible)
+                    _previewChapterText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _previewChapterText.Text = string.Empty;
+                if (_previewChapterText.Visibility != Visibility.Collapsed)
+                    _previewChapterText.Visibility = Visibility.Collapsed;
+            }
         }
 
-        _previewCard.Visibility = Visibility.Visible;
+        bool showThumb = _thumbnailsEnabled && !string.IsNullOrWhiteSpace(_session.CurrentPath);
+        double thumbW = 0;
+        double thumbH = 0;
+        if (showThumb)
+        {
+            (thumbW, thumbH) = ComputeThumbnailDipSize();
+            if (Math.Abs(_lastMeasureThumbW - thumbW) > 0.5)
+                _previewThumbHost.Width = thumbW;
+            if (Math.Abs(_lastMeasureThumbH - thumbH) > 0.5)
+                _previewThumbHost.Height = thumbH;
+            if (_previewThumbHost.Visibility != Visibility.Visible)
+                _previewThumbHost.Visibility = Visibility.Visible;
+        }
+        else if (_previewThumbHost.Visibility != Visibility.Collapsed)
+        {
+            _previewThumbHost.Visibility = Visibility.Collapsed;
+        }
+
+        if (_previewCard.Visibility != Visibility.Visible)
+            _previewCard.Visibility = Visibility.Visible;
 
         if (_lastMeasureTextLen != text.Length ||
             !string.Equals(_lastMeasureChapterTitle, chapterTitle, StringComparison.Ordinal) ||
+            _lastMeasureThumbVisible != showThumb ||
+            Math.Abs(_lastMeasureThumbW - thumbW) > 0.5 ||
+            Math.Abs(_lastMeasureThumbH - thumbH) > 0.5 ||
             _cachedCardWidth <= 0)
         {
             _previewCard.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -373,18 +476,66 @@ public sealed class TimelineController : IDisposable
             _cachedCardHeight = _previewCard.DesiredSize.Height;
             _lastMeasureTextLen = text.Length;
             _lastMeasureChapterTitle = chapterTitle;
+            _lastMeasureThumbVisible = showThumb;
+            _lastMeasureThumbW = thumbW;
+            _lastMeasureThumbH = thumbH;
+        }
+
+        if (showThumb && _session.CurrentPath is string currentPath)
+        {
+            double scale = _previewSwapChainPanel.XamlRoot?.RasterizationScale
+                ?? _rootContainer.XamlRoot?.RasterizationScale
+                ?? 1.0;
+            int physW = Math.Max(64, (int)Math.Round(thumbW * scale));
+            int physH = Math.Max(64, (int)Math.Round(thumbH * scale));
+            if (_thumbnailEngine is null ||
+                !string.Equals(_lastThumbPath, currentPath, StringComparison.OrdinalIgnoreCase) ||
+                _lastThumbPhysW != physW ||
+                _lastThumbPhysH != physH)
+            {
+                _thumbnailEngine ??= new SeekThumbnailEngine(_dispatcher, _previewSwapChainPanel);
+                _lastThumbPath = currentPath;
+                _lastThumbPhysW = physW;
+                _lastThumbPhysH = physH;
+                _thumbnailEngine.EnsureLoaded(currentPath, seconds, physW, physH);
+            }
+
+            _thumbnailEngine.RequestSeek(seconds);
         }
 
         if (_slider.ActualWidth <= 0 || _rootContainer.ActualWidth <= 0)
             return;
 
-        Point sliderOrigin = _slider.TransformToVisual(_rootContainer).TransformPoint(new Point(0, 0));
+        if (!_hasCachedSliderOrigin)
+        {
+            _cachedSliderOrigin = _slider.TransformToVisual(_rootContainer).TransformPoint(new Point(0, 0));
+            _hasCachedSliderOrigin = true;
+        }
+
         double usableWidth = Math.Max(1.0, _slider.ActualWidth - (SliderThumbInsetDip * 2.0));
-        double anchorX = sliderOrigin.X + SliderThumbInsetDip + (Math.Clamp(fraction, 0.0, 1.0) * usableWidth);
+        double anchorX = _cachedSliderOrigin.X + SliderThumbInsetDip + (Math.Clamp(fraction, 0.0, 1.0) * usableWidth);
 
         double maxX = Math.Max(PreviewHorizontalMarginDip, _rootContainer.ActualWidth - _cachedCardWidth - PreviewHorizontalMarginDip);
         _previewTransform.X = Math.Clamp(anchorX - (_cachedCardWidth / 2.0), PreviewHorizontalMarginDip, maxX);
-        _previewTransform.Y = Math.Max(PreviewHorizontalMarginDip, sliderOrigin.Y - _cachedCardHeight - PreviewGapDip);
+        _previewTransform.Y = Math.Max(PreviewHorizontalMarginDip, _cachedSliderOrigin.Y - _cachedCardHeight - PreviewGapDip);
+    }
+
+    private (double WidthDip, double HeightDip) ComputeThumbnailDipSize()
+    {
+        double ratio = (_videoWidth > 0 && _videoHeight > 0)
+            ? (double)_videoWidth / _videoHeight
+            : (16.0 / 9.0);
+        double w = PreviewMaxWidthDip;
+        double h = w / ratio;
+        if (h > PreviewMaxHeightDip)
+        {
+            h = PreviewMaxHeightDip;
+            w = h * ratio;
+        }
+
+        return (
+            Math.Clamp(Math.Round(w), 96.0, PreviewMaxWidthDip),
+            Math.Clamp(Math.Round(h), 54.0, PreviewMaxHeightDip));
     }
 
     public void Dispose()
@@ -394,9 +545,12 @@ public sealed class TimelineController : IDisposable
 
         _disposed = true;
         ClearSeekAndScrubState();
+        _thumbnailEngine?.Dispose();
+        _thumbnailEngine = null;
         _engine.TimePosChanged -= OnEngineTimePosChanged;
         _engine.DurationChanged -= OnEngineDurationChanged;
         _engine.ChaptersChanged -= OnEngineChaptersChanged;
+        _engine.VideoSizeChanged -= OnEngineVideoSizeChanged;
         _engine.PlaybackRestarted -= OnEnginePlaybackRestarted;
         _engine.FileLoaded -= OnEngineFileLoaded;
         _engine.FileEnded -= OnEngineFileEnded;
