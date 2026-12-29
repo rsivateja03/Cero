@@ -40,6 +40,17 @@
                     <Button Content="Open log folder" Click="OpenLogFolder_Click" />
                 </StackPanel>
             </controls:SettingsCard>
+
+            <controls:SettingsCard
+                HorizontalAlignment="Stretch"
+                Header="License &amp; third-party notices"
+                Description="Copyright © 2026 Sivateja. Licensed under GPL-3.0; provided without warranty. Bundles libmpv (GPL) and MIT/Microsoft components.">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="License" Click="OpenLicense_Click" />
+                    <Button Content="Notices" Click="OpenThirdPartyNotices_Click" />
+                    <Button Content="Source" Click="OpenSourceRepo_Click" />
+                </StackPanel>
+            </controls:SettingsCard>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

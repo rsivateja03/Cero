@@ -89,6 +89,8 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
         }
     }
 
+    private const string RepoUrl = "https://github.com/rsivateja03/Cero";
+
     private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -99,6 +101,46 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
         catch (Exception ex)
         {
             AppLog.Error(nameof(SettingsWindow), "Failed to open log folder", ex);
+        }
+    }
+
+    private void OpenLicense_Click(object sender, RoutedEventArgs e) =>
+        OpenBundledDocOrUrl("LICENSE", $"{RepoUrl}/blob/main/LICENSE");
+
+    private void OpenThirdPartyNotices_Click(object sender, RoutedEventArgs e) =>
+        OpenBundledDocOrUrl("THIRD_PARTY_NOTICES.md", $"{RepoUrl}/blob/main/THIRD_PARTY_NOTICES.md");
+
+    private void OpenSourceRepo_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl(RepoUrl);
+
+    private static void OpenBundledDocOrUrl(string fileName, string fallbackUrl)
+    {
+        string localPath = Path.Combine(AppContext.BaseDirectory, fileName);
+        if (File.Exists(localPath))
+        {
+            try
+            {
+                using Process? _ = Process.Start(new ProcessStartInfo("notepad.exe", $"\"{localPath}\"") { UseShellExecute = true });
+                return;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error(nameof(SettingsWindow), $"Failed to open {fileName}", ex);
+            }
+        }
+
+        OpenUrl(fallbackUrl);
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            using Process? _ = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error(nameof(SettingsWindow), $"Failed to open URL '{url}'", ex);
         }
     }
 

@@ -25,6 +25,8 @@
     <Content Include="..\..\assets\taskbar\*.ico" Link="Assets\Taskbar\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\installer\assets\logo-256.png" Link="Assets\logo-256.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\installer\assets\logo-256.png')" />
     <Content Include="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('libmpv-2.dll')" />
+    <Content Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
