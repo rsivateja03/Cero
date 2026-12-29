@@ -221,7 +221,10 @@ public sealed class MpvEngine : IMediaEngine
     public void StepFrame(bool forward)
     {
         Volatile.Write(ref _lastEventTimePos, -1.0);
-        CommandAsync(forward ? "frame-step" : "frame-back-step");
+        if (forward)
+            CommandAsync("frame-step", "1", "seek");
+        else
+            CommandAsync("frame-back-step");
     }
 
     public void AddSubtitle(string path) => CommandAsync("sub-add", path, "select");
