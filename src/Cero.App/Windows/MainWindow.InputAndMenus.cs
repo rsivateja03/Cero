@@ -365,25 +365,56 @@ public sealed partial class MainWindow
 
     private async Task OpenFileDialogAsync()
     {
-        if (_isClosing || _isOpenFileDialogOpen)
+        if (await PickSingleFileAsync(MediaExtensions.Video) is string path)
+            _composer.Playlist.LoadVideo(path);
+    }
+
+    private async Task LoadSubtitleFileAsync()
+    {
+        if (!_composer.Session.HasMedia)
             return;
+
+        if (await PickSingleFileAsync(MediaExtensions.Subtitle) is string path)
+        {
+            _composer.Engine.AddSubtitle(path);
+            _composer.Toast.Show($"Subtitle loaded: {Path.GetFileName(path)}", icon: AppIconId.Subtitles);
+        }
+    }
+
+    private async Task LoadAudioFileAsync()
+    {
+        if (!_composer.Session.HasMedia)
+            return;
+
+        if (await PickSingleFileAsync(MediaExtensions.Audio) is string path)
+        {
+            _composer.Engine.AddAudio(path);
+            _composer.Toast.Show($"Audio loaded: {Path.GetFileName(path)}", icon: AppIconId.Audio);
+        }
+    }
+
+    private async Task<string?> PickSingleFileAsync(IReadOnlyList<string> extensions)
+    {
+        if (_isClosing || _isOpenFileDialogOpen)
+            return null;
 
         _isOpenFileDialogOpen = true;
         try
         {
             var picker = new FileOpenPicker(AppWindow.Id);
-            foreach (string ext in MediaExtensions.Video)
+            foreach (string ext in extensions)
                 picker.FileTypeFilter.Add(ext);
 
             PickFileResult? file = await picker.PickSingleFileAsync();
             if (file is null || string.IsNullOrWhiteSpace(file.Path) || _isClosing)
-                return;
+                return null;
 
-            _composer.Playlist.LoadVideo(file.Path);
+            return file.Path;
         }
         catch (Exception ex)
         {
             AppLog.Error(nameof(MainWindow), "Open file dialog failed", ex);
+            return null;
         }
         finally
         {
@@ -456,6 +487,8 @@ public sealed partial class MainWindow
             ToggleFullscreen: _composer.Chrome.ToggleFullscreen,
             ToggleShortcutsOverlay: ShortcutsOverlay.Toggle,
             OpenFile: OpenFileDialog,
+            LoadSubtitleFile: () => _ = LoadSubtitleFileAsync(),
+            LoadAudioFile: () => _ = LoadAudioFileAsync(),
             OpenSettings: () => OpenSettings(),
             CloseWindow: Close);
 

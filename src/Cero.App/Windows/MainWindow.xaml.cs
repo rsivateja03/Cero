@@ -43,6 +43,7 @@ public sealed partial class MainWindow : Window
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _surfaceReadyTimer;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _switchRevealTimer;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _emptyStateCollapseTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _compositionResizeTimer;
     private SettingsWindow? _settingsWindow;
     private Exception? _pendingStartupError;
     private string? _pendingFilePath;
@@ -53,6 +54,9 @@ public sealed partial class MainWindow : Window
     private bool _isSwitchCurtainActive;
     private int _lastPhysicalWidthPx;
     private int _lastPhysicalHeightPx;
+    private int _pendingPhysicalWidthPx;
+    private int _pendingPhysicalHeightPx;
+    private bool _hasPendingCompositionResize;
     private Point _lastPointerPos = new(-1, -1);
     private IconStyleMode _currentIconStyle = IconStyleMode.Outlined;
     private bool _isMaximized;
@@ -300,6 +304,14 @@ public sealed partial class MainWindow : Window
         {
             _emptyStateCollapseTimer.Tick -= OnEmptyStateCollapseTick;
             _emptyStateCollapseTimer = null;
+        }
+
+        _hasPendingCompositionResize = false;
+        _compositionResizeTimer?.Stop();
+        if (_compositionResizeTimer is not null)
+        {
+            _compositionResizeTimer.Tick -= OnCompositionResizeTick;
+            _compositionResizeTimer = null;
         }
 
         _composer.Engine.FileFailed -= OnLaunchFileFailed;
@@ -613,6 +625,14 @@ public sealed partial class MainWindow : Window
         {
             _emptyStateCollapseTimer.Tick -= OnEmptyStateCollapseTick;
             _emptyStateCollapseTimer = null;
+        }
+
+        _hasPendingCompositionResize = false;
+        _compositionResizeTimer?.Stop();
+        if (_compositionResizeTimer is not null)
+        {
+            _compositionResizeTimer.Tick -= OnCompositionResizeTick;
+            _compositionResizeTimer = null;
         }
 
         _composer.Engine.FileFailed -= OnLaunchFileFailed;

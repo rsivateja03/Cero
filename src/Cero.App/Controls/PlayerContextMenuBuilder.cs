@@ -30,6 +30,8 @@ public sealed record PlayerContextMenuActions(
     Action ToggleFullscreen,
     Action ToggleShortcutsOverlay,
     Action OpenFile,
+    Action LoadSubtitleFile,
+    Action LoadAudioFile,
     Action OpenSettings,
     Action CloseWindow);
 
@@ -106,7 +108,13 @@ public static class PlayerContextMenuBuilder
             AddItem(items, "Keyboard shortcuts (?)", isEnabled: true, actions.ToggleShortcutsOverlay);
 
         if (prefs.ShowCtxOpenFile)
-            AddItem(items, "Open file", isEnabled: true, actions.OpenFile);
+        {
+            var openSub = new MenuFlyoutSubItem { Text = "Open" };
+            AddItem(openSub.Items, "Video file…", isEnabled: true, actions.OpenFile);
+            AddItem(openSub.Items, "Subtitle file…", state.HasMedia, actions.LoadSubtitleFile);
+            AddItem(openSub.Items, "Audio file…", state.HasMedia, actions.LoadAudioFile);
+            items.Add(openSub);
+        }
 
         AddItem(items, "Settings", isEnabled: true, actions.OpenSettings);
 

@@ -339,6 +339,8 @@ public sealed partial class MainWindow
 
             if (targetClient is { } size)
             {
+                _hasPendingCompositionResize = false;
+                _compositionResizeTimer?.Stop();
                 _lastPhysicalWidthPx = size.Width;
                 _lastPhysicalHeightPx = size.Height;
                 _composer.Engine.SetCompositionSizeSync(size.Width, size.Height);
@@ -435,18 +437,65 @@ public sealed partial class MainWindow
             AppLog.Warn(LogLayer.Native, nameof(MainWindow), $"SwapChainBinder.ApplyScale failed (HRESULT 0x{hr:X8})");
     }
 
+    private const int CompositionResizeThrottleMs = 33;
+
     private void UpdateCompositionSizeIfChanged()
     {
         if (!_composer.Engine.IsInitialized || _isClosing)
             return;
 
         var (physicalW, physicalH) = GetPhysicalPanelSize();
+        if (_compositionResizeTimer is { IsRunning: true })
+        {
+            if (physicalW == _lastPhysicalWidthPx && physicalH == _lastPhysicalHeightPx)
+            {
+                _hasPendingCompositionResize = false;
+                return;
+            }
+
+            _pendingPhysicalWidthPx = physicalW;
+            _pendingPhysicalHeightPx = physicalH;
+            _hasPendingCompositionResize = true;
+            return;
+        }
+
         if (physicalW == _lastPhysicalWidthPx && physicalH == _lastPhysicalHeightPx)
             return;
 
+        _hasPendingCompositionResize = false;
         _lastPhysicalWidthPx = physicalW;
         _lastPhysicalHeightPx = physicalH;
         _composer.Engine.SetCompositionSize(physicalW, physicalH);
+        StartCompositionResizeThrottle();
+    }
+
+    private void StartCompositionResizeThrottle()
+    {
+        if (_compositionResizeTimer is null)
+        {
+            _compositionResizeTimer = DispatcherQueue.CreateTimer();
+            _compositionResizeTimer.Interval = TimeSpan.FromMilliseconds(CompositionResizeThrottleMs);
+            _compositionResizeTimer.IsRepeating = false;
+            _compositionResizeTimer.Tick += OnCompositionResizeTick;
+        }
+
+        _compositionResizeTimer.Start();
+    }
+
+    private void OnCompositionResizeTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object e)
+    {
+        sender.Stop();
+        if (_isClosing || !_composer.Engine.IsInitialized || !_hasPendingCompositionResize)
+            return;
+
+        _hasPendingCompositionResize = false;
+        if (_pendingPhysicalWidthPx == _lastPhysicalWidthPx && _pendingPhysicalHeightPx == _lastPhysicalHeightPx)
+            return;
+
+        _lastPhysicalWidthPx = _pendingPhysicalWidthPx;
+        _lastPhysicalHeightPx = _pendingPhysicalHeightPx;
+        _composer.Engine.SetCompositionSize(_lastPhysicalWidthPx, _lastPhysicalHeightPx);
+        sender.Start();
     }
 
     private (int PhysicalWidthPx, int PhysicalHeightPx) GetPhysicalPanelSize()
