@@ -337,7 +337,6 @@ public sealed class PreferencesNormalizeTests : IDisposable
         Assert.Equal(2.5, store.Current.OsdHideDelaySeconds, 3);
         Assert.True(store.Current.SubsOnByDefault);
         Assert.True(store.Current.KeepOsdOnPause);
-        Assert.True(store.Current.ShowCtxClose);
         Assert.Equal(SeekFeedbackMode.Controls, store.Current.SeekFeedback);
         Assert.Equal(HrSeekMode.Absolute, store.Current.HrSeek);
         Assert.Equal(100, store.Current.DefaultVolume);

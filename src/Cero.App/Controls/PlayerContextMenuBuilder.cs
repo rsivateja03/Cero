@@ -107,19 +107,14 @@ public static class PlayerContextMenuBuilder
         if (prefs.ShowCtxShortcuts)
             AddItem(items, "Keyboard shortcuts (?)", isEnabled: true, actions.ToggleShortcutsOverlay);
 
-        if (prefs.ShowCtxOpenFile)
-        {
-            var openSub = new MenuFlyoutSubItem { Text = "Open" };
-            AddItem(openSub.Items, "Video file…", isEnabled: true, actions.OpenFile);
-            AddItem(openSub.Items, "Subtitle file…", state.HasMedia, actions.LoadSubtitleFile);
-            AddItem(openSub.Items, "Audio file…", state.HasMedia, actions.LoadAudioFile);
-            items.Add(openSub);
-        }
+        var openSub = new MenuFlyoutSubItem { Text = "Open" };
+        AddItem(openSub.Items, "Video file…", isEnabled: true, actions.OpenFile);
+        AddItem(openSub.Items, "Subtitle file…", state.HasMedia, actions.LoadSubtitleFile);
+        AddItem(openSub.Items, "Audio file…", state.HasMedia, actions.LoadAudioFile);
+        items.Add(openSub);
 
         AddItem(items, "Settings", isEnabled: true, actions.OpenSettings);
-
-        if (prefs.ShowCtxClose)
-            AddItem(items, "Close", isEnabled: true, actions.CloseWindow);
+        AddItem(items, "Close", isEnabled: true, actions.CloseWindow);
     }
 
     private static void AddSeparatorIfNeeded(IList<MenuFlyoutItemBase> items)

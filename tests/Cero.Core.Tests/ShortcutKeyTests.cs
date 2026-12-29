@@ -60,7 +60,6 @@ public sealed class ShortcutKeyTests
         Assert.True(defaults.ShowCtxChapters);
         Assert.True(defaults.ShowCtxInfo);
         Assert.True(defaults.ShowCtxFullscreen);
-        Assert.True(defaults.ShowCtxClose);
 
         Assert.False(defaults.ShowCtxSeek);
         Assert.False(defaults.ShowCtxPlaylist);
@@ -70,7 +69,6 @@ public sealed class ShortcutKeyTests
         Assert.False(defaults.ShowCtxScreenshot);
         Assert.False(defaults.ShowCtxAlwaysOnTop);
         Assert.False(defaults.ShowCtxShortcuts);
-        Assert.False(defaults.ShowCtxOpenFile);
     }
 
     [Fact]

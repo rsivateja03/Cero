@@ -207,7 +207,7 @@ public sealed class PlayerComposer : IDisposable
             onResetToEmptyState: onResetToEmptyState,
             onFileSwitching: onFileSwitching));
 
-        Drop = new DropController(Engine, Playlist, Toast);
+        Drop = new DropController(Engine, Session, Playlist, Toast);
 
         Shaders = new ShaderController(Engine, Session, preferencesStore, Toast, onShadersChanged);
 

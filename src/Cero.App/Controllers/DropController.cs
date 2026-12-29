@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Cero.App.Controls;
 using Cero.App.Engine;
+using Cero.App.State;
 using Cero.Core.Diagnostics;
 using Cero.Core.Playback;
 using Windows.ApplicationModel.DataTransfer;
@@ -12,12 +13,14 @@ namespace Cero.App.Controllers;
 public sealed class DropController
 {
     private readonly IMediaEngine _engine;
+    private readonly PlayerSession _session;
     private readonly PlaylistController _playlist;
     private readonly ToastController _toast;
 
-    public DropController(IMediaEngine engine, PlaylistController playlist, ToastController toast)
+    public DropController(IMediaEngine engine, PlayerSession session, PlaylistController playlist, ToastController toast)
     {
         _engine = engine;
+        _session = session;
         _playlist = playlist;
         _toast = toast;
     }
@@ -56,7 +59,7 @@ public sealed class DropController
 
             if (MediaFileClassifier.IsSubtitle(file.Path))
             {
-                if (!_engine.IsInitialized)
+                if (!_session.HasMedia)
                 {
                     _toast.Show("Open a video before adding subtitles");
                     return;
@@ -67,7 +70,7 @@ public sealed class DropController
             }
             else if (MediaFileClassifier.IsAudio(file.Path))
             {
-                if (!_engine.IsInitialized)
+                if (!_session.HasMedia)
                 {
                     _toast.Show("Open a video before adding audio");
                     return;

@@ -104,7 +104,7 @@ public sealed record Preferences
     public bool ShowAlwaysOnTopButton { get; init; } = false;
     public bool ShowFullscreenButton { get; init; } = true;
 
-    // Right-click context menu item visibility (Settings is always shown)
+    // Right-click context menu item visibility (Open, Settings, and Close are always shown)
     public bool ShowCtxPlayPause { get; init; } = true;
     public bool ShowCtxSeek { get; init; } = false;
     public bool ShowCtxPlaylist { get; init; } = false;
@@ -119,8 +119,6 @@ public sealed record Preferences
     public bool ShowCtxAlwaysOnTop { get; init; } = false;
     public bool ShowCtxFullscreen { get; init; } = true;
     public bool ShowCtxShortcuts { get; init; } = false;
-    public bool ShowCtxOpenFile { get; init; } = false;
-    public bool ShowCtxClose { get; init; } = true;
 
     // General
     public bool SingleInstance { get; init; } = false;

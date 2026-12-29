@@ -99,14 +99,16 @@ public sealed class PlayerAndSettingsUiTests
         Assert.NotNull(FindById(settings, "ToastDelaySlider"));
         Assert.Null(FindById(settings, "TopBarDelaySlider"));
 
-        // Input tab (renamed from Mouse & Menu): invert toggles removed; right-click combo, sensitivity slider & Close chip present
+        // Input tab (renamed from Mouse & Menu): invert toggles removed; right-click combo, sensitivity slider & Fullscreen chip present
         SelectNavTab(settings, "Input");
         Assert.NotNull(WaitForById(settings, "HorizontalWheelCombo"));
         Assert.NotNull(FindById(settings, "RightClickCombo"));
         Assert.NotNull(FindById(settings, "GestureSensitivitySlider"));
         Assert.Null(FindById(settings, "InvertVerticalWheelToggle"));
         Assert.Null(FindById(settings, "InvertHorizontalWheelToggle"));
-        Assert.NotNull(FindById(settings, "ChipCtxClose"));
+        Assert.NotNull(FindById(settings, "ChipCtxFullscreen"));
+        Assert.Null(FindById(settings, "ChipCtxOpenFile"));
+        Assert.Null(FindById(settings, "ChipCtxClose"));
 
         // Shortcuts tab
         SelectNavTab(settings, "Shortcuts");
@@ -164,6 +166,7 @@ public sealed class PlayerAndSettingsUiTests
         Assert.DoesNotContain("Info overlay", names);
         Assert.DoesNotContain("Audio device", names);
         Assert.Contains("Fullscreen", names);
+        Assert.Contains("Open", names);
         Assert.Contains("Settings", names);
         Assert.Contains("Close", names);
 
@@ -244,7 +247,7 @@ public sealed class PlayerAndSettingsUiTests
 
         // Input: switching RightClickCombo away from Context menu hides RightClickMenuCard
         SelectNavTab(settings, "Input");
-        Assert.NotNull(WaitForById(settings, "ChipCtxClose"));
+        Assert.NotNull(WaitForById(settings, "ChipCtxFullscreen"));
         ComboBox? rightClick = WaitForById(settings, "RightClickCombo")?.AsComboBox();
         Assert.NotNull(rightClick);
         rightClick!.Expand();
@@ -253,7 +256,7 @@ public sealed class PlayerAndSettingsUiTests
         Assert.NotNull(offItem);
         offItem!.Click();
         Assert.True(Retry.WhileTrue(
-            () => FindById(settings, "ChipCtxClose") is not null,
+            () => FindById(settings, "ChipCtxFullscreen") is not null,
             TimeSpan.FromSeconds(3)).Success);
     }
 

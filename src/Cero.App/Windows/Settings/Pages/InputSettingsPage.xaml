@@ -116,7 +116,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Menu items" Style="{StaticResource ChipGroupHeaderStyle}" />
-                            <TextBlock Text="Choose which items appear when right-clicking the video. Settings is always shown." Style="{StaticResource HintTextStyle}" />
+                            <TextBlock Text="Choose which items appear when right-clicking the video. Open, Settings, and Close are always shown." Style="{StaticResource HintTextStyle}" />
                         </StackPanel>
                         <Button x:Name="CtxMenuReset" Grid.Column="1" Style="{StaticResource SettingsResetButtonStyle}" Click="ResetButton_Click" />
                     </Grid>
@@ -143,8 +143,6 @@
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ToggleButton x:Name="ChipCtxFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipCtxShortcuts" Content="Shortcuts" CornerRadius="{ThemeResource ControlCornerRadius}" />
-                            <ToggleButton x:Name="ChipCtxOpenFile" Content="Open file" CornerRadius="{ThemeResource ControlCornerRadius}" />
-                            <ToggleButton x:Name="ChipCtxClose" Content="Close" CornerRadius="{ThemeResource ControlCornerRadius}" />
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
