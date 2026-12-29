@@ -42,12 +42,12 @@ public sealed partial class MainWindow : Window
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _launchTimeoutTimer;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _surfaceReadyTimer;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _switchRevealTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _emptyStateCollapseTimer;
     private SettingsWindow? _settingsWindow;
     private Exception? _pendingStartupError;
     private string? _pendingFilePath;
     private IntPtr _currentSwapChainPtr;
     private IntPtr _pendingSwapChainPtr;
-    private int _emptyStateVersion;
     private int _switchRevealVersion;
     private bool _awaitingSwitchFileLoaded;
     private bool _isSwitchCurtainActive;
@@ -295,6 +295,13 @@ public sealed partial class MainWindow : Window
             _switchRevealTimer = null;
         }
 
+        _emptyStateCollapseTimer?.Stop();
+        if (_emptyStateCollapseTimer is not null)
+        {
+            _emptyStateCollapseTimer.Tick -= OnEmptyStateCollapseTick;
+            _emptyStateCollapseTimer = null;
+        }
+
         _composer.Engine.FileFailed -= OnLaunchFileFailed;
 
         if (applyFallbackAutofit)
@@ -426,19 +433,15 @@ public sealed partial class MainWindow : Window
 
     private void OnFileOpened(string filePath)
     {
-        int version = ++_emptyStateVersion;
         EmptyStatePanel.Opacity = 0;
         EmptyStatePanel.IsHitTestVisible = false;
-        var collapseTimer = DispatcherQueue.CreateTimer();
-        collapseTimer.Interval = TimeSpan.FromMilliseconds(350);
-        collapseTimer.IsRepeating = false;
-        collapseTimer.Tick += (_, _) =>
-        {
-            collapseTimer.Stop();
-            if (!_isClosing && _emptyStateVersion == version && _composer.Session.HasMedia)
-                EmptyStatePanel.Visibility = Visibility.Collapsed;
-        };
-        collapseTimer.Start();
+        _emptyStateCollapseTimer ??= DispatcherQueue.CreateTimer();
+        _emptyStateCollapseTimer.Stop();
+        _emptyStateCollapseTimer.Interval = TimeSpan.FromMilliseconds(350);
+        _emptyStateCollapseTimer.IsRepeating = false;
+        _emptyStateCollapseTimer.Tick -= OnEmptyStateCollapseTick;
+        _emptyStateCollapseTimer.Tick += OnEmptyStateCollapseTick;
+        _emptyStateCollapseTimer.Start();
 
         RestoreKeyboardFocus();
         Title = $"{Path.GetFileName(filePath)} — Cero";
@@ -506,10 +509,17 @@ public sealed partial class MainWindow : Window
             VideoTransitionCurtain.Visibility = Visibility.Collapsed;
     }
 
+    private void OnEmptyStateCollapseTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object e)
+    {
+        sender.Stop();
+        if (!_isClosing && _composer.Session.HasMedia)
+            EmptyStatePanel.Visibility = Visibility.Collapsed;
+    }
+
     private void OnResetToEmptyState()
     {
         HideVideoSwitchCurtain();
-        _emptyStateVersion++;
+        _emptyStateCollapseTimer?.Stop();
         EmptyStatePanel.Visibility = Visibility.Visible;
         EmptyStatePanel.Opacity = 1;
         EmptyStatePanel.IsHitTestVisible = true;
@@ -596,6 +606,13 @@ public sealed partial class MainWindow : Window
         {
             _switchRevealTimer.Tick -= OnSwitchRevealTimeout;
             _switchRevealTimer = null;
+        }
+
+        _emptyStateCollapseTimer?.Stop();
+        if (_emptyStateCollapseTimer is not null)
+        {
+            _emptyStateCollapseTimer.Tick -= OnEmptyStateCollapseTick;
+            _emptyStateCollapseTimer = null;
         }
 
         _composer.Engine.FileFailed -= OnLaunchFileFailed;

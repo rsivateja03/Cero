@@ -1,17 +1,19 @@
 using System.Runtime.InteropServices;
 using Cero.Core.Diagnostics;
 using Cero.Native.Win32;
+using Windows.Graphics.Imaging;
 using Windows.Media;
-using Windows.Storage;
-using Windows.Storage.FileProperties;
 using Windows.Storage.Streams;
 using WinRT;
 
 namespace Cero.Platform;
 
-/// <summary>WinRT System Media Transport Controls wrapper with async sidecar/shell thumbnail loading.</summary>
+/// <summary>WinRT System Media Transport Controls wrapper with debounced sidecar/Shell thumbnail loading.</summary>
 public sealed class SystemMediaControls : IDisposable
 {
+    private const int ThumbnailDebounceMs = 350;
+    private const int ThumbnailMaxSizePx = 512;
+
     private static readonly string[] CoverNames =
     [
         "cover.jpg", "cover.jpeg", "cover.png",
@@ -146,6 +148,10 @@ public sealed class SystemMediaControls : IDisposable
 
         try
         {
+            await Task.Delay(ThumbnailDebounceMs).ConfigureAwait(false);
+            if (!IsVersionCurrent(version))
+                return;
+
             string? coverPath = await Task.Run(() => FindSidecarCover(videoPath)).ConfigureAwait(false);
             if (!IsVersionCurrent(version))
                 return;
@@ -154,35 +160,71 @@ public sealed class SystemMediaControls : IDisposable
 
             if (coverPath is not null)
             {
-                StorageFile coverFile = await StorageFile.GetFileFromPathAsync(coverPath);
+                byte[] coverBytes = await File.ReadAllBytesAsync(coverPath).ConfigureAwait(false);
                 if (!IsVersionCurrent(version))
                     return;
 
-                reference = RandomAccessStreamReference.CreateFromFile(coverFile);
+                var memStream = new InMemoryRandomAccessStream();
+                try
+                {
+                    using (var writer = new DataWriter(memStream))
+                    {
+                        writer.WriteBytes(coverBytes);
+                        await writer.StoreAsync();
+                        await writer.FlushAsync();
+                        _ = writer.DetachStream();
+                    }
+
+                    if (!IsVersionCurrent(version))
+                    {
+                        memStream.Dispose();
+                        return;
+                    }
+
+                    memStream.Seek(0);
+                    newStream = memStream;
+                    reference = RandomAccessStreamReference.CreateFromStream(memStream);
+                }
+                catch
+                {
+                    memStream.Dispose();
+                    throw;
+                }
             }
             else
             {
-                StorageFile videoFile = await StorageFile.GetFileFromPathAsync(videoPath);
-                StorageItemThumbnail thumb = await videoFile.GetThumbnailAsync(
-                    ThumbnailMode.SingleItem,
-                    512,
-                    ThumbnailOptions.ResizeThumbnail);
-
-                if (!IsVersionCurrent(version))
-                {
-                    thumb.Dispose();
+                var extracted = await Task.Run(() => ExtractShellThumbnailPixels(videoPath)).ConfigureAwait(false);
+                if (!IsVersionCurrent(version) || extracted is not var (pixels, width, height))
                     return;
-                }
 
-                if (thumb is { Type: ThumbnailType.Image, Size: > 0 })
+                var memStream = new InMemoryRandomAccessStream();
+                try
                 {
-                    thumb.Seek(0);
-                    newStream = thumb;
-                    reference = RandomAccessStreamReference.CreateFromStream(thumb);
+                    BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, memStream);
+                    encoder.SetPixelData(
+                        BitmapPixelFormat.Bgra8,
+                        BitmapAlphaMode.Ignore,
+                        (uint)width,
+                        (uint)height,
+                        96,
+                        96,
+                        pixels);
+                    await encoder.FlushAsync();
+
+                    if (!IsVersionCurrent(version))
+                    {
+                        memStream.Dispose();
+                        return;
+                    }
+
+                    memStream.Seek(0);
+                    newStream = memStream;
+                    reference = RandomAccessStreamReference.CreateFromStream(memStream);
                 }
-                else
+                catch
                 {
-                    thumb.Dispose();
+                    memStream.Dispose();
+                    throw;
                 }
             }
 
@@ -215,6 +257,23 @@ public sealed class SystemMediaControls : IDisposable
         {
             if (!transferredOwnership)
                 newStream?.Dispose();
+        }
+    }
+
+    private static (byte[] Pixels, int Width, int Height)? ExtractShellThumbnailPixels(string videoPath)
+    {
+        if (!ShellNative.TryGetThumbnailBitmap(videoPath, ThumbnailMaxSizePx, out IntPtr hBitmap))
+            return null;
+
+        try
+        {
+            return GdiNative.TryExtractBgraPixels(hBitmap, out byte[] pixels, out int width, out int height)
+                ? (pixels, width, height)
+                : null;
+        }
+        finally
+        {
+            _ = GdiNative.DeleteObject(hBitmap);
         }
     }
 
