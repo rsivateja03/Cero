@@ -20,14 +20,10 @@ public static class PlaylistFlyoutBuilder
     public static void Populate(
         ListView listView,
         PlaylistState playlist,
-        Action<int> onSelectIndex,
-        Action onDismissFlyout,
         bool isPaused = false)
     {
         ArgumentNullException.ThrowIfNull(listView);
         ArgumentNullException.ThrowIfNull(playlist);
-        ArgumentNullException.ThrowIfNull(onSelectIndex);
-        ArgumentNullException.ThrowIfNull(onDismissFlyout);
 
         listView.Items.Clear();
 
@@ -178,6 +174,7 @@ public static class PlaylistFlyoutBuilder
                 Padding = new Thickness(0),
                 Margin = new Thickness(0),
                 MinHeight = 0,
+                UseSystemFocusVisuals = false,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = rowBorder,
                 Tag = targetIndex
@@ -225,25 +222,25 @@ public static class PlaylistFlyoutBuilder
             };
             item.PointerExited += (_, _) =>
             {
-                rowBorder.Background = transparentBg;
+                rowBorder.Background = item.FocusState == FocusState.Unfocused ? transparentBg : hoverBg;
                 StopRowMarquee();
             };
             item.PointerPressed += (_, _) => rowBorder.Background = pressedBg;
             item.PointerReleased += (_, _) => rowBorder.Background = hoverBg;
-            item.GotFocus += (_, _) => StartRowMarquee();
-            item.LostFocus += (_, _) => StopRowMarquee();
+            item.GotFocus += (_, _) =>
+            {
+                rowBorder.Background = hoverBg;
+                StartRowMarquee();
+            };
+            item.LostFocus += (_, _) =>
+            {
+                rowBorder.Background = transparentBg;
+                StopRowMarquee();
+            };
             item.Unloaded += (_, _) =>
             {
                 StopRowMarquee();
                 dotPulse?.Stop();
-            };
-
-            item.Tapped += (_, _) =>
-            {
-                StopRowMarquee();
-                dotPulse?.Stop();
-                onDismissFlyout();
-                onSelectIndex(targetIndex);
             };
 
             listView.Items.Add(item);
@@ -287,30 +284,32 @@ public static class PlaylistFlyoutBuilder
         {
             listView.UpdateLayout();
             scrollViewer ??= FindDescendant<ScrollViewer>(listView);
-            if (scrollViewer is null || scrollViewer.ViewportHeight <= 0 || scrollViewer.ScrollableHeight <= 0)
-                return;
-
-            if (target.ActualHeight <= 0)
+            if (scrollViewer is not null && scrollViewer.ViewportHeight > 0 && scrollViewer.ScrollableHeight > 0)
             {
-                listView.ScrollIntoView(target, ScrollIntoViewAlignment.Default);
-                listView.UpdateLayout();
+                if (target.ActualHeight <= 0)
+                {
+                    listView.ScrollIntoView(target, ScrollIntoViewAlignment.Default);
+                    listView.UpdateLayout();
+                }
+
+                if (target.ActualHeight > 0)
+                {
+                    Point originInViewer = target.TransformToVisual(scrollViewer).TransformPoint(new Point(0, 0));
+                    double itemTop = originInViewer.Y + scrollViewer.VerticalOffset;
+                    double centeredOffset = Math.Clamp(
+                        itemTop + (target.ActualHeight / 2.0) - (scrollViewer.ViewportHeight / 2.0),
+                        0.0,
+                        scrollViewer.ScrollableHeight);
+
+                    _ = scrollViewer.ChangeView(
+                        horizontalOffset: null,
+                        verticalOffset: centeredOffset,
+                        zoomFactor: null,
+                        disableAnimation: true);
+                }
             }
 
-            if (target.ActualHeight <= 0)
-                return;
-
-            Point originInViewer = target.TransformToVisual(scrollViewer).TransformPoint(new Point(0, 0));
-            double itemTop = originInViewer.Y + scrollViewer.VerticalOffset;
-            double centeredOffset = Math.Clamp(
-                itemTop + (target.ActualHeight / 2.0) - (scrollViewer.ViewportHeight / 2.0),
-                0.0,
-                scrollViewer.ScrollableHeight);
-
-            _ = scrollViewer.ChangeView(
-                horizontalOffset: null,
-                verticalOffset: centeredOffset,
-                zoomFactor: null,
-                disableAnimation: true);
+            _ = target.Focus(FocusState.Programmatic);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {

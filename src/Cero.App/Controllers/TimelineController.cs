@@ -20,7 +20,7 @@ public sealed class TimelineController : IDisposable
     private const double PreviewGapDip = 8.0;
     private const double PreviewMaxWidthDip = 200.0;
     private const double PreviewMaxHeightDip = 112.0;
-    private const int ThumbnailHoverIntentMs = 100;
+    private const int PreviewHoverIntentMs = 150;
 
     private readonly IMediaEngine _engine;
     private readonly PlayerSession _session;
@@ -46,8 +46,9 @@ public sealed class TimelineController : IDisposable
     private readonly PointerEventHandler _exitedHandler;
 
     private SeekThumbnailEngine? _thumbnailEngine;
-    private DispatcherQueueTimer? _thumbIntentTimer;
-    private bool _thumbIntentPending;
+    private DispatcherQueueTimer? _previewIntentTimer;
+    private bool _previewIntentPending;
+    private bool _previewCardRevealed;
     private double _lastPreviewFraction;
     private double _lastPreviewSeconds;
     private IReadOnlyList<ChapterItem> _chapters = [];
@@ -136,7 +137,7 @@ public sealed class TimelineController : IDisposable
         _thumbnailsEnabled = enabled;
         if (!enabled)
         {
-            StopThumbIntent();
+            StopPreviewIntent();
             _previewThumbHost.Visibility = Visibility.Collapsed;
             _thumbnailEngine?.Dispose();
             _thumbnailEngine = null;
@@ -151,7 +152,8 @@ public sealed class TimelineController : IDisposable
 
     public void HidePreview()
     {
-        StopThumbIntent();
+        StopPreviewIntent();
+        _previewCardRevealed = false;
         _hasCachedSliderOrigin = false;
         if (_previewCard.Visibility != Visibility.Collapsed)
             _previewCard.Visibility = Visibility.Collapsed;
@@ -433,6 +435,17 @@ public sealed class TimelineController : IDisposable
 
     private void ShowTimePreview(double fraction, double seconds, bool bypassIntentDelay)
     {
+        if (!bypassIntentDelay && !_coalescer.IsScrubbing && !_previewCardRevealed)
+        {
+            _lastPreviewFraction = fraction;
+            _lastPreviewSeconds = seconds;
+            StartPreviewIntentIfIdle();
+            return;
+        }
+
+        StopPreviewIntent();
+        _previewCardRevealed = true;
+
         string text = TimeFormatter.Format(seconds);
         string chapterTitle = ChapterListParser.FindTitleAt(_chapters, seconds) ?? string.Empty;
 
@@ -454,23 +467,7 @@ public sealed class TimelineController : IDisposable
         }
 
         string? currentPath = _session.CurrentPath;
-        bool wantThumb = _thumbnailsEnabled && !string.IsNullOrWhiteSpace(currentPath);
-        bool needsColdStart = wantThumb &&
-            (_thumbnailEngine is null || !string.Equals(_lastThumbPath, currentPath, StringComparison.OrdinalIgnoreCase));
-
-        bool showThumb;
-        if (needsColdStart && !bypassIntentDelay && !_coalescer.IsScrubbing)
-        {
-            _lastPreviewFraction = fraction;
-            _lastPreviewSeconds = seconds;
-            StartThumbIntentIfIdle();
-            showThumb = false;
-        }
-        else
-        {
-            StopThumbIntent();
-            showThumb = wantThumb;
-        }
+        bool showThumb = _thumbnailsEnabled && !string.IsNullOrWhiteSpace(currentPath);
 
         double thumbW = 0;
         double thumbH = 0;
@@ -566,40 +563,38 @@ public sealed class TimelineController : IDisposable
             Math.Clamp(Math.Round(h), 54.0, PreviewMaxHeightDip));
     }
 
-    private void StartThumbIntentIfIdle()
+    private void StartPreviewIntentIfIdle()
     {
-        if (_thumbIntentPending)
+        if (_previewIntentPending)
             return;
 
-        _thumbIntentPending = true;
-        if (_thumbIntentTimer is null)
+        _previewIntentPending = true;
+        if (_previewIntentTimer is null)
         {
-            _thumbIntentTimer = _dispatcher.CreateTimer();
-            _thumbIntentTimer.Interval = TimeSpan.FromMilliseconds(ThumbnailHoverIntentMs);
-            _thumbIntentTimer.IsRepeating = false;
-            _thumbIntentTimer.Tick += OnThumbIntentTick;
+            _previewIntentTimer = _dispatcher.CreateTimer();
+            _previewIntentTimer.Interval = TimeSpan.FromMilliseconds(PreviewHoverIntentMs);
+            _previewIntentTimer.IsRepeating = false;
+            _previewIntentTimer.Tick += OnPreviewIntentTick;
         }
 
-        _thumbIntentTimer.Stop();
-        _thumbIntentTimer.Start();
+        _previewIntentTimer.Stop();
+        _previewIntentTimer.Start();
     }
 
-    private void StopThumbIntent()
+    private void StopPreviewIntent()
     {
-        _thumbIntentPending = false;
-        _thumbIntentTimer?.Stop();
+        _previewIntentPending = false;
+        _previewIntentTimer?.Stop();
     }
 
-    private void OnThumbIntentTick(DispatcherQueueTimer sender, object e)
+    private void OnPreviewIntentTick(DispatcherQueueTimer sender, object e)
     {
         sender.Stop();
-        _thumbIntentPending = false;
-        if (_disposed || !_thumbnailsEnabled || !_session.HasMedia || _previewCard.Visibility != Visibility.Visible ||
-            string.IsNullOrWhiteSpace(_session.CurrentPath))
-        {
+        _previewIntentPending = false;
+        if (_disposed || !_session.HasMedia || string.IsNullOrWhiteSpace(_session.CurrentPath))
             return;
-        }
 
+        _previewCardRevealed = true;
         ShowTimePreview(_lastPreviewFraction, _lastPreviewSeconds, bypassIntentDelay: true);
     }
 
@@ -609,11 +604,11 @@ public sealed class TimelineController : IDisposable
             return;
 
         _disposed = true;
-        StopThumbIntent();
-        if (_thumbIntentTimer is not null)
+        StopPreviewIntent();
+        if (_previewIntentTimer is not null)
         {
-            _thumbIntentTimer.Tick -= OnThumbIntentTick;
-            _thumbIntentTimer = null;
+            _previewIntentTimer.Tick -= OnPreviewIntentTick;
+            _previewIntentTimer = null;
         }
         ClearSeekAndScrubState();
         _thumbnailEngine?.Dispose();

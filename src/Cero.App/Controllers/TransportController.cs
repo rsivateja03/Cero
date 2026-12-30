@@ -108,10 +108,9 @@ public sealed class TransportController : IDisposable
             double target = duration > 0
                 ? Math.Clamp(_session.PositionSeconds + delta, 0, duration)
                 : Math.Max(0, _session.PositionSeconds + delta);
-            string deltaText = delta > 0 ? $"+{delta}s" : $"{delta}s";
             string message = duration > 0
-                ? $"{deltaText}  •  {TimeFormatter.Format(target)} / {TimeFormatter.Format(duration)}"
-                : $"{deltaText}  •  {TimeFormatter.Format(target)}";
+                ? $"{TimeFormatter.Format(target)} / {TimeFormatter.Format(duration)}"
+                : TimeFormatter.Format(target);
             _toast.Show(message, icon: delta > 0 ? AppIconId.SeekForward : AppIconId.SeekBack);
         }
     }

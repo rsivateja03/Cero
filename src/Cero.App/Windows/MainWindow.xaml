@@ -10,6 +10,7 @@
         x:Name="RootGrid"
         Background="{ThemeResource PlayerCanvasBrush}"
         IsTabStop="True"
+        UseSystemFocusVisuals="False"
         AllowDrop="True"
         DragOver="RootGrid_DragOver"
         Drop="RootGrid_Drop"
@@ -352,6 +353,8 @@
                                     <ListView
                                         x:Name="PlaylistListView"
                                         SelectionMode="None"
+                                        IsItemClickEnabled="True"
+                                        ItemClick="PlaylistListView_ItemClick"
                                         MaxHeight="430"
                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />

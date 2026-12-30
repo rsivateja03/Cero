@@ -436,14 +436,26 @@ public sealed partial class MainWindow
         PlaylistFlyoutBuilder.Populate(
             PlaylistListView,
             _composer.Playlist.CurrentPlaylist,
-            index => _composer.Playlist.PlayAtIndex(index),
-            () => PlaylistFlyout.Hide(),
             isPaused: _composer.Session.IsPaused);
     }
 
     private void PlaylistFlyout_Opened(object sender, object e)
     {
         PlaylistFlyoutBuilder.ScrollToCenter(PlaylistListView, _composer.Playlist.CurrentPlaylist.CurrentIndex);
+    }
+
+    private void PlaylistListView_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ListViewItem { Tag: int targetIndex })
+        {
+            PlaylistFlyout.Hide();
+            _composer.Playlist.PlayAtIndex(targetIndex);
+        }
+        else if (e.ClickedItem is Border { Parent: ListViewItem { Tag: int parentIndex } })
+        {
+            PlaylistFlyout.Hide();
+            _composer.Playlist.PlayAtIndex(parentIndex);
+        }
     }
 
     private void PlayerContextMenu_Opening(object sender, object e)

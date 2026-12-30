@@ -278,6 +278,7 @@ public sealed class PlaylistController : IDisposable
         _pendingResumeReady = false;
         _resumePosTicks = 0;
 
+        _toast.Hide();
         if (wasPlayingMedia)
             _onFileSwitching?.Invoke();
 
