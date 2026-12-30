@@ -38,6 +38,7 @@ public sealed class OsdController : IDisposable
     private readonly PreferencesStore _preferencesStore;
     private readonly DispatcherTimer _hideTimer;
     private readonly DispatcherTimer _chapterCollapseTimer;
+    private readonly RectangleGeometry _titleClip = new();
 
     private int _chapterFadeVersion;
     private int _edgeGradientOpacityPercent = 80;
@@ -393,7 +394,9 @@ public sealed class OsdController : IDisposable
         if (width <= 0)
             return;
 
-        _titleContainer.Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, 32) };
+        _titleClip.Rect = new Rect(0, 0, width, 32);
+        if (!ReferenceEquals(_titleContainer.Clip, _titleClip))
+            _titleContainer.Clip = _titleClip;
     }
 
     public void StartMarquee()

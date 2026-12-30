@@ -49,7 +49,6 @@ public sealed partial class MainWindow : Window
     private string? _pendingFilePath;
     private IntPtr _currentSwapChainPtr;
     private IntPtr _pendingSwapChainPtr;
-    private int _switchRevealVersion;
     private bool _awaitingSwitchFileLoaded;
     private bool _isSwitchCurtainActive;
     private int _lastPhysicalWidthPx;
@@ -476,7 +475,6 @@ public sealed partial class MainWindow : Window
         if (_isClosing)
             return;
 
-        int version = Interlocked.Increment(ref _switchRevealVersion);
         Volatile.Write(ref _awaitingSwitchFileLoaded, true);
         Volatile.Write(ref _isSwitchCurtainActive, true);
         VideoTransitionCurtain.Visibility = Visibility.Visible;
@@ -488,7 +486,6 @@ public sealed partial class MainWindow : Window
         _switchRevealTimer.Tick -= OnSwitchRevealTimeout;
         _switchRevealTimer.Tick += OnSwitchRevealTimeout;
         _switchRevealTimer.Start();
-        _ = version;
     }
 
     private void OnSwitchRevealTimeout(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object e)
@@ -513,7 +510,6 @@ public sealed partial class MainWindow : Window
 
     private void HideVideoSwitchCurtain()
     {
-        Interlocked.Increment(ref _switchRevealVersion);
         Volatile.Write(ref _awaitingSwitchFileLoaded, false);
         Volatile.Write(ref _isSwitchCurtainActive, false);
         _switchRevealTimer?.Stop();

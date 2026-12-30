@@ -387,7 +387,9 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
         if (containerWidth <= 0)
             return;
 
-        state.Container.Clip = new RectangleGeometry { Rect = new Rect(0, 0, containerWidth, state.Height) };
+        state.Clip.Rect = new Rect(0, 0, containerWidth, state.Height);
+        if (!ReferenceEquals(state.Container.Clip, state.Clip))
+            state.Container.Clip = state.Clip;
 
         string currentText = state.Text.Text ?? string.Empty;
         if (!forceRestart &&
@@ -545,6 +547,7 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
         public TextBlock Text { get; } = text;
         public TranslateTransform Transform { get; } = transform;
         public double Height { get; } = height;
+        public RectangleGeometry Clip { get; } = new();
         public Storyboard? Storyboard { get; set; }
         public string? LastText { get; set; }
         public double LastWidth { get; set; }
