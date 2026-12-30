@@ -270,7 +270,7 @@ public sealed partial class MainWindow
         if (PlaylistButton.Visibility == Visibility.Visible)
             PlaylistFlyout.ShowAt(PlaylistButton);
         else
-            PlaylistFlyout.ShowAt(RootGrid);
+            PlaylistFlyout.ShowAt(PlayPauseButton);
     }
 
     private void StatsButton_Click(object sender, RoutedEventArgs e)

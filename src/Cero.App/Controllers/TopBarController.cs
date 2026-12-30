@@ -16,7 +16,6 @@ public sealed class TopBarController : IDisposable
     private const double FlushCaptionButtonWidth = 46.0;
     private const double FloatingCaptionButtonWidth = 38.0;
     private const float HiddenSlideOffsetY = -12.0f;
-    private const int TopRevealIntentMs = 120;
 
     private readonly Grid _topBarRegion;
     private readonly Border _topBarSurface;
@@ -25,14 +24,12 @@ public sealed class TopBarController : IDisposable
     private readonly Button[] _captionButtons;
     private readonly PlayerSession _session;
     private readonly DispatcherTimer _hideTimer;
-    private readonly DispatcherTimer _topRevealTimer;
 
     private OsdLayoutMode _layoutMode = OsdLayoutMode.EdgeGradient;
     private int _edgeGradientOpacityPercent = 80;
     private int _panelSurfaceOpacityPercent = 80;
     private bool _isVisible = true;
     private bool _isPointerNearTop;
-    private bool _isTopRevealConfirmed;
     private bool _disposed;
 
     public bool IsPointerNearTop => _isPointerNearTop;
@@ -55,9 +52,6 @@ public sealed class TopBarController : IDisposable
         _session = session;
         _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _hideTimer.Tick += OnHideTick;
-
-        _topRevealTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(TopRevealIntentMs) };
-        _topRevealTimer.Tick += OnTopRevealTick;
 
         ApplyLayout(_layoutMode);
         _topBarRegion.Opacity = 1;
@@ -164,36 +158,7 @@ public sealed class TopBarController : IDisposable
         if (_disposed)
             return;
 
-        if (!isNearTop)
-        {
-            _topRevealTimer.Stop();
-            _isTopRevealConfirmed = false;
-            _isPointerNearTop = false;
-            Refresh();
-            return;
-        }
-
-        if (_isVisible || !_session.HasMedia)
-        {
-            _topRevealTimer.Stop();
-            _isTopRevealConfirmed = true;
-            _isPointerNearTop = true;
-            Refresh();
-            return;
-        }
-
-        if (!_isTopRevealConfirmed && !_topRevealTimer.IsEnabled)
-            _topRevealTimer.Start();
-    }
-
-    private void OnTopRevealTick(object? sender, object e)
-    {
-        _topRevealTimer.Stop();
-        if (_disposed)
-            return;
-
-        _isTopRevealConfirmed = true;
-        _isPointerNearTop = true;
+        _isPointerNearTop = isNearTop;
         Refresh();
     }
 
@@ -227,15 +192,11 @@ public sealed class TopBarController : IDisposable
     public void HideImmediate()
     {
         _hideTimer.Stop();
-        _topRevealTimer.Stop();
-        _isTopRevealConfirmed = false;
         SetVisible(false);
     }
 
     public void ResetForEmptyState()
     {
-        _topRevealTimer.Stop();
-        _isTopRevealConfirmed = false;
         _isPointerNearTop = false;
         _hideTimer.Stop();
         SetVisible(true);
@@ -273,7 +234,5 @@ public sealed class TopBarController : IDisposable
         _disposed = true;
         _hideTimer.Stop();
         _hideTimer.Tick -= OnHideTick;
-        _topRevealTimer.Stop();
-        _topRevealTimer.Tick -= OnTopRevealTick;
     }
 }

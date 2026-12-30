@@ -20,7 +20,6 @@ public sealed class OsdController : IDisposable
     private const double OsdTransparentTopPaddingDip = 36.0;
     private const double SubtitleClearanceMarginDip = 2.0;
     private const double EmptyChapterHeaderReserveDip = 14.0;
-    private const int BottomRevealIntentMs = 120;
 
     private const double TitleSlideUpOffsetY = -14.0;
     private readonly Border _osdBar;
@@ -39,7 +38,6 @@ public sealed class OsdController : IDisposable
     private readonly PreferencesStore _preferencesStore;
     private readonly DispatcherTimer _hideTimer;
     private readonly DispatcherTimer _chapterCollapseTimer;
-    private readonly DispatcherTimer _bottomRevealTimer;
 
     private int _chapterFadeVersion;
     private int _edgeGradientOpacityPercent = 80;
@@ -49,7 +47,6 @@ public sealed class OsdController : IDisposable
     private bool _isVisible;
     private bool _isEmptyShell;
     private bool _isPointerNearBottom;
-    private bool _isBottomRevealConfirmed;
     private bool _isPointerInsideOsd;
     private bool _isFlyoutOpen;
     private bool _isContextMenuOpen;
@@ -105,9 +102,6 @@ public sealed class OsdController : IDisposable
 
         _chapterCollapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         _chapterCollapseTimer.Tick += OnChapterCollapseTick;
-
-        _bottomRevealTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(BottomRevealIntentMs) };
-        _bottomRevealTimer.Tick += OnBottomRevealTick;
 
         ApplyLayout(_layoutMode);
         ApplyEmptyShell();
@@ -307,36 +301,7 @@ public sealed class OsdController : IDisposable
 
     public void SetPointerNearBottom(bool nearBottom)
     {
-        if (!nearBottom)
-        {
-            _bottomRevealTimer.Stop();
-            _isBottomRevealConfirmed = false;
-            _isPointerNearBottom = false;
-            Refresh();
-            return;
-        }
-
-        if (_isVisible || _isPointerInsideOsd || _isFlyoutOpen || _isScrubbing || !_session.HasMedia)
-        {
-            _bottomRevealTimer.Stop();
-            _isBottomRevealConfirmed = true;
-            _isPointerNearBottom = true;
-            Refresh();
-            return;
-        }
-
-        if (!_isBottomRevealConfirmed && !_bottomRevealTimer.IsEnabled)
-            _bottomRevealTimer.Start();
-    }
-
-    private void OnBottomRevealTick(object? sender, object e)
-    {
-        _bottomRevealTimer.Stop();
-        if (_disposed)
-            return;
-
-        _isBottomRevealConfirmed = true;
-        _isPointerNearBottom = true;
+        _isPointerNearBottom = nearBottom;
         Refresh();
     }
 
@@ -411,8 +376,6 @@ public sealed class OsdController : IDisposable
     public void HideImmediate()
     {
         _hideTimer.Stop();
-        _bottomRevealTimer.Stop();
-        _isBottomRevealConfirmed = false;
         StopMarquee();
 
         if (!_session.HasMedia)
@@ -587,8 +550,6 @@ public sealed class OsdController : IDisposable
         _hideTimer.Tick -= OnHideTick;
         _chapterCollapseTimer.Stop();
         _chapterCollapseTimer.Tick -= OnChapterCollapseTick;
-        _bottomRevealTimer.Stop();
-        _bottomRevealTimer.Tick -= OnBottomRevealTick;
         _osdBar.SizeChanged -= OnOsdBarSizeChanged;
         _rootContainer.SizeChanged -= OnRootContainerSizeChanged;
         _session.StateChanged -= OnSessionStateChanged;
