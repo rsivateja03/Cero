@@ -511,8 +511,8 @@ public sealed class TimelineController : IDisposable
             double scale = _previewSwapChainPanel.XamlRoot?.RasterizationScale
                 ?? _rootContainer.XamlRoot?.RasterizationScale
                 ?? 1.0;
-            int physW = Math.Max(64, (int)Math.Round(thumbW * scale));
-            int physH = Math.Max(64, (int)Math.Round(thumbH * scale));
+            int physW = Math.Max(64, (int)Math.Ceiling(thumbW * scale));
+            int physH = Math.Max(64, (int)Math.Ceiling(thumbH * scale));
             if (_thumbnailEngine is null ||
                 !string.Equals(_lastThumbPath, currentPath, StringComparison.OrdinalIgnoreCase) ||
                 _lastThumbPhysW != physW ||

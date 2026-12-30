@@ -46,6 +46,7 @@ public sealed class SeekThumbnailEngine : IDisposable
         _isPanelLoaded = _panel.IsLoaded;
 
         _panel.Loaded += OnPanelLoaded;
+        _panel.SizeChanged += OnPanelSizeChanged;
         _panel.CompositionScaleChanged += OnPanelCompositionScaleChanged;
     }
 
@@ -54,8 +55,7 @@ public sealed class SeekThumbnailEngine : IDisposable
         if (Volatile.Read(ref _disposedFlag) != 0 || string.IsNullOrWhiteSpace(filePath))
             return;
 
-        int safeW = Math.Clamp(physicalWidthPx, MinPhysicalPx, MaxPhysicalPx);
-        int safeH = Math.Clamp(physicalHeightPx, MinPhysicalPx, MaxPhysicalPx);
+        (int safeW, int safeH) = ResolvePhysicalSize(physicalWidthPx, physicalHeightPx);
 
         EnsureInitialized(safeW, safeH);
         if (GetLiveContext() == IntPtr.Zero)
@@ -461,10 +461,45 @@ public sealed class SeekThumbnailEngine : IDisposable
         }
     }
 
-    private void OnPanelCompositionScaleChanged(SwapChainPanel sender, object args)
+    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) =>
+        SyncCompositionSizeToPanel();
+
+    private void OnPanelCompositionScaleChanged(SwapChainPanel sender, object args) =>
+        SyncCompositionSizeToPanel();
+
+    private void SyncCompositionSizeToPanel()
     {
-        if (Volatile.Read(ref _disposedFlag) == 0)
-            ApplyScale();
+        if (Volatile.Read(ref _disposedFlag) != 0 || GetLiveContext() == IntPtr.Zero)
+            return;
+
+        if (_panel.ActualWidth > 0 && _panel.ActualHeight > 0)
+        {
+            (int safeW, int safeH) = ResolvePhysicalSize(_lastWidthPx, _lastHeightPx);
+            if (safeW != _lastWidthPx || safeH != _lastHeightPx)
+            {
+                _lastWidthPx = safeW;
+                _lastHeightPx = safeH;
+                SetPropertyString("d3d11-composition-size", $"{safeW}x{safeH}");
+            }
+        }
+
+        ApplyScale();
+    }
+
+    private (int WidthPx, int HeightPx) ResolvePhysicalSize(int fallbackWidthPx, int fallbackHeightPx)
+    {
+        if (_panel.ActualWidth > 0 && _panel.ActualHeight > 0)
+        {
+            double scaleX = _panel.CompositionScaleX > 0 ? _panel.CompositionScaleX : 1.0;
+            double scaleY = _panel.CompositionScaleY > 0 ? _panel.CompositionScaleY : 1.0;
+            return (
+                Math.Clamp((int)Math.Ceiling(_panel.ActualWidth * scaleX), MinPhysicalPx, MaxPhysicalPx),
+                Math.Clamp((int)Math.Ceiling(_panel.ActualHeight * scaleY), MinPhysicalPx, MaxPhysicalPx));
+        }
+
+        return (
+            Math.Clamp(fallbackWidthPx, MinPhysicalPx, MaxPhysicalPx),
+            Math.Clamp(fallbackHeightPx, MinPhysicalPx, MaxPhysicalPx));
     }
 
     private void AttachSwapChain(IntPtr swapChainPtr)
@@ -566,6 +601,7 @@ public sealed class SeekThumbnailEngine : IDisposable
         }
 
         _panel.Loaded -= OnPanelLoaded;
+        _panel.SizeChanged -= OnPanelSizeChanged;
         _panel.CompositionScaleChanged -= OnPanelCompositionScaleChanged;
 
         if (_dispatcher.HasThreadAccess)
