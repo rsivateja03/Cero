@@ -233,11 +233,11 @@ public sealed class SeekThumbnailEngine : IDisposable
                 SetOption(ctx, "sigmoid-upscaling", "no");
 
                 // Prefer native HW decode (d3d11va via auto-safe) with lean SW fallback threads/buffers.
+                // Omit vd-lavc-skipframe=nonkey: on some 10-bit AV1 encodes libdav1d discards every frame to EOF.
                 SetOption(ctx, "hwdec", "auto-safe");
                 SetOption(ctx, "vd-lavc-threads", "2");
                 SetOption(ctx, "vd-lavc-fast", "yes");
                 SetOption(ctx, "vd-lavc-skiploopfilter", "all");
-                SetOption(ctx, "vd-lavc-skipframe", "nonkey");
 
                 SetOption(ctx, "hr-seek", "no");
                 SetOption(ctx, "hr-seek-framedrop", "yes");
