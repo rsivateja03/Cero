@@ -16,7 +16,10 @@ public static unsafe partial class AudioDeviceNative
     public const int AudioSessionStateActive = 1;
 
     public const int SOk = 0;
+    public const int SFalse = 1;
     public const int ENoInterface = unchecked((int)0x80004002);
+    public const int RpcEChangedMode = unchecked((int)0x80010106);
+    public const uint CoInitMultithreaded = 0x0;
 
     // IMMDeviceEnumerator vtable slots (IUnknown 0..2)
     public const int EnumAudioEndpointsSlot = 3;
@@ -51,6 +54,12 @@ public static unsafe partial class AudioDeviceNative
     public static readonly Guid IidIAudioSessionManager2 = new("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
     public static readonly Guid IidIAudioSessionControl2 = new("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d");
     public static readonly Guid IidIUnknown = new("00000000-0000-0000-C000-000000000046");
+
+    [LibraryImport("ole32.dll")]
+    public static partial int CoInitializeEx(IntPtr pvReserved, uint dwCoInit);
+
+    [LibraryImport("ole32.dll")]
+    public static partial void CoUninitialize();
 
     [LibraryImport("ole32.dll")]
     public static partial int CoCreateInstance(

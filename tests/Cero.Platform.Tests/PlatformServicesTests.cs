@@ -117,5 +117,12 @@ public sealed class PlatformServicesTests : IDisposable
         Assert.True(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
             headsetCore, null, headsetCore, null, null, disconnectedHasSession: false));
     }
+
+    [Fact]
+    public void AppIdentity_ScopesSingleInstancePipeToCurrentSession()
+    {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        Assert.EndsWith($"_{self.SessionId}", AppIdentity.SingleInstancePipeName, StringComparison.Ordinal);
+    }
 }
 

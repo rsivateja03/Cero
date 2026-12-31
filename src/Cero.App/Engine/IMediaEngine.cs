@@ -7,6 +7,7 @@ namespace Cero.App.Engine;
 public interface IMediaEngine : IDisposable
 {
     bool IsInitialized { get; }
+    VideoOutputMode ActiveVideoOutput => VideoOutputMode.GpuNext;
 
     IReadOnlyList<TrackItem> AudioTracks { get; }
     IReadOnlyList<TrackItem> SubtitleTracks { get; }
@@ -19,6 +20,9 @@ public interface IMediaEngine : IDisposable
     event Action<bool>? PauseChanged;
     event Action<double>? VolumeChanged;
     event Action<bool>? MuteChanged;
+    event Action<double>? SpeedChanged;
+    event Action<double>? SubDelayChanged;
+    event Action<double>? AudioDelayChanged;
     event Action? TracksChanged;
     event Action<long, IReadOnlyList<ChapterItem>>? ChaptersChanged;
     event Action<int, int>? VideoSizeChanged;

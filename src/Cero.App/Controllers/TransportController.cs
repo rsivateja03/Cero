@@ -115,6 +115,12 @@ public sealed class TransportController : IDisposable
         }
     }
 
+    public void ReleaseAwakeLock()
+    {
+        if (!_disposed)
+            _displayServices.SetAwakeLock(false);
+    }
+
     public void UpdateNavigationButtons()
     {
         _previousButton.IsEnabled = _session.CanPrevious;

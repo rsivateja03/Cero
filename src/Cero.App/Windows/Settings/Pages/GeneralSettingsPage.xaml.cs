@@ -87,6 +87,12 @@ public sealed partial class GeneralSettingsPage : UserControl, ISettingsPage
             return;
         }
 
+        if (!ctx.TryBeginDialog())
+        {
+            ctx.RunSuppressed(() => InstanceModeRadios.SelectedIndex = 0);
+            return;
+        }
+
         _confirmingSingleInstance = true;
         try
         {
@@ -123,6 +129,7 @@ public sealed partial class GeneralSettingsPage : UserControl, ISettingsPage
         finally
         {
             _confirmingSingleInstance = false;
+            ctx.EndDialog();
         }
     }
 

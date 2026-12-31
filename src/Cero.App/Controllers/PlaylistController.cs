@@ -29,6 +29,7 @@ public sealed class PlaylistController : IDisposable
 
     private readonly Lock _stateGate = new();
     private PlaylistState _playlist = PlaylistState.Empty;
+    private int _fileGeneration;
     private bool _isWindowActivated;
     private double? _pendingResumeToastSeconds;
     private bool _pendingResumeReady;
@@ -142,7 +143,7 @@ public sealed class PlaylistController : IDisposable
 
     public void PlayAtIndex(int index)
     {
-        if (_disposed || !_engine.IsInitialized)
+        if (_disposed || !_engine.IsInitialized || !_session.HasMedia)
             return;
 
         SaveCurrentResumePosition();
@@ -163,7 +164,7 @@ public sealed class PlaylistController : IDisposable
 
     public void PlayPrevious()
     {
-        if (_disposed || !_engine.IsInitialized)
+        if (_disposed || !_engine.IsInitialized || !_session.HasMedia)
             return;
 
         SaveCurrentResumePosition();
@@ -184,7 +185,7 @@ public sealed class PlaylistController : IDisposable
 
     public void PlayNext(bool isNaturalEof = false)
     {
-        if (_disposed || !_engine.IsInitialized)
+        if (_disposed || !_engine.IsInitialized || !_session.HasMedia)
             return;
 
         if (isNaturalEof && _preferencesStore.Current.ResumeLastPosition && _session.CurrentPath is string finishedPath)
@@ -255,6 +256,8 @@ public sealed class PlaylistController : IDisposable
         }
 
         bool wasPlayingMedia = _session.HasMedia;
+        lock (_stateGate)
+            _fileGeneration++;
         _session.CanPrevious = state.CanPrevious;
         _session.CanNext = state.CanNext;
         _session.ResetForNewFile(targetPath);
@@ -298,21 +301,32 @@ public sealed class PlaylistController : IDisposable
         _engine.SetProperty("keep-open", keepOpen ? "yes" : "no");
     }
 
+    private int CurrentFileGeneration()
+    {
+        lock (_stateGate)
+            return _fileGeneration;
+    }
+
     private void OnEngineFileEnded()
     {
+        int generation = CurrentFileGeneration();
         _dispatcher.TryEnqueue(() =>
         {
-            if (!_disposed)
+            if (!_disposed && generation == CurrentFileGeneration())
                 PlayNext(isNaturalEof: true);
         });
     }
 
     private void OnEngineFileFailed(string reason)
     {
+        int generation = CurrentFileGeneration();
         _dispatcher.TryEnqueue(() =>
         {
-            if (_disposed)
+            if (_disposed || generation != CurrentFileGeneration())
                 return;
+
+            lock (_stateGate)
+                _fileGeneration++;
 
             ClearPendingResumeToast();
             _session.ResetToEmpty();
@@ -324,9 +338,10 @@ public sealed class PlaylistController : IDisposable
 
     private void OnEngineTimePosChanged(double positionSeconds)
     {
+        int generation = CurrentFileGeneration();
         _dispatcher.TryEnqueue(() =>
         {
-            if (_disposed || _pendingResumeToastSeconds is not double target)
+            if (_disposed || generation != CurrentFileGeneration() || _pendingResumeToastSeconds is not double target)
                 return;
 
             _resumePosTicks++;

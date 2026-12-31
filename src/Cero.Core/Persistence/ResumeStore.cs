@@ -23,7 +23,11 @@ public sealed class ResumeStore : IDisposable
 
     private readonly Dictionary<string, ResumeEntry?> _pendingChanges = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, ResumeEntry>? _cache;
+    private bool _loadedFromDisk;
     private bool _pendingClear;
+    private bool _clearInFlight;
+    private int _clearGeneration;
+    private int _consecutiveFlushFailures;
     private long _snapshotVersion;
     private long _lastWrittenVersion;
     private bool _hasPendingWrite;
@@ -84,7 +88,7 @@ public sealed class ResumeStore : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             EnsureLoaded();
 
-            if (_cache!.Remove(filePath))
+            if (_cache!.Remove(filePath) || !_loadedFromDisk)
             {
                 _pendingChanges[filePath] = null;
                 ScheduleSave();
@@ -103,6 +107,7 @@ public sealed class ResumeStore : IDisposable
             _cache.Clear();
             _pendingChanges.Clear();
             _pendingClear = true;
+            _clearGeneration++;
             ScheduleSave();
             return removed;
         }
@@ -122,32 +127,36 @@ public sealed class ResumeStore : IDisposable
 
     public void Flush()
     {
-        Dictionary<string, ResumeEntry?> changes;
-        bool clearFirst;
-        long version;
-
-        lock (_gate)
-        {
-            if (!_hasPendingWrite || _cache is null)
-                return;
-
-            _hasPendingWrite = false;
-            version = ++_snapshotVersion;
-            clearFirst = _pendingClear;
-            _pendingClear = false;
-            changes = new Dictionary<string, ResumeEntry?>(_pendingChanges, StringComparer.OrdinalIgnoreCase);
-            _pendingChanges.Clear();
-            _debounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        }
-
         lock (_ioGate)
         {
+            Dictionary<string, ResumeEntry?> changes;
+            bool clearFirst;
+            int clearGen;
+            long version;
+
+            lock (_gate)
+            {
+                if (!_hasPendingWrite || _cache is null)
+                    return;
+
+                _hasPendingWrite = false;
+                version = ++_snapshotVersion;
+                clearFirst = _pendingClear;
+                clearGen = _clearGeneration;
+                _pendingClear = false;
+                _clearInFlight = clearFirst;
+                changes = new Dictionary<string, ResumeEntry?>(_pendingChanges, StringComparer.OrdinalIgnoreCase);
+                _pendingChanges.Clear();
+                if (!_disposed)
+                    _debounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            }
+
             if (version <= _lastWrittenVersion)
                 return;
 
             try
             {
-                CrossProcessFileLock.Run(_filePath, () =>
+                Dictionary<string, ResumeEntry> flushed = CrossProcessFileLock.Run(_filePath, () =>
                 {
                     var merged = clearFirst
                         ? new Dictionary<string, ResumeEntry>(StringComparer.OrdinalIgnoreCase)
@@ -169,21 +178,49 @@ public sealed class ResumeStore : IDisposable
                     EnforceCap(merged);
                     string json = JsonSerializer.Serialize(merged, ResumeJsonContext.Default.DictionaryStringResumeEntry);
                     CrossProcessFileLock.WriteAllTextWithRetry(_filePath, json);
-
-                    lock (_gate)
-                    {
-                        if (!_hasPendingWrite && !_disposed)
-                            _cache = merged;
-                    }
-
-                    return 0;
+                    return merged;
                 });
+
+                lock (_gate)
+                {
+                    _clearInFlight = false;
+                    _consecutiveFlushFailures = 0;
+                    if (!_hasPendingWrite && !_disposed)
+                    {
+                        _cache = flushed;
+                        _loadedFromDisk = true;
+                    }
+                }
 
                 _lastWrittenVersion = version;
             }
             catch (Exception ex)
             {
-                AppLog.Error(LogLayer.Core, nameof(ResumeStore), "Resume save failed", ex);
+                AppLog.Error(LogLayer.Core, nameof(ResumeStore), "Resume save failed; keeping changes pending", ex);
+                lock (_gate)
+                {
+                    _clearInFlight = false;
+                    if (_clearGeneration == clearGen)
+                    {
+                        if (clearFirst)
+                            _pendingClear = true;
+
+                        foreach (var (key, entry) in changes)
+                        {
+                            if (!_pendingChanges.ContainsKey(key))
+                                _pendingChanges[key] = entry;
+                        }
+
+                        _hasPendingWrite = true;
+                    }
+
+                    _consecutiveFlushFailures++;
+                    if (!_disposed && _hasPendingWrite && _consecutiveFlushFailures <= 3)
+                    {
+                        TimeSpan backoff = TimeSpan.FromSeconds(1 << (_consecutiveFlushFailures - 1));
+                        _debounceTimer.Change(backoff, Timeout.InfiniteTimeSpan);
+                    }
+                }
             }
         }
     }
@@ -211,7 +248,9 @@ public sealed class ResumeStore : IDisposable
     private void ScheduleSave()
     {
         _hasPendingWrite = true;
-        _debounceTimer.Change(_debounceDelay, Timeout.InfiniteTimeSpan);
+        _consecutiveFlushFailures = 0;
+        if (!_disposed)
+            _debounceTimer.Change(_debounceDelay, Timeout.InfiniteTimeSpan);
     }
 
     private void EnforceCap(Dictionary<string, ResumeEntry> map)
@@ -225,10 +264,46 @@ public sealed class ResumeStore : IDisposable
 
     private void EnsureLoaded()
     {
-        if (_cache is not null)
+        if (_loadedFromDisk)
             return;
 
-        _cache = CrossProcessFileLock.Run(_filePath, LoadFromDiskUnlocked);
+        if (_pendingClear || _clearInFlight)
+        {
+            var cleared = new Dictionary<string, ResumeEntry>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, entry) in _pendingChanges)
+            {
+                if (entry is not null)
+                    cleared[key] = entry;
+            }
+            EnforceCap(cleared);
+            _cache = cleared;
+            _loadedFromDisk = true;
+            return;
+        }
+
+        try
+        {
+            Dictionary<string, ResumeEntry> loaded = CrossProcessFileLock.Run(_filePath, LoadFromDiskUnlocked);
+            if (_cache is not null && _pendingChanges.Count > 0)
+            {
+                foreach (var (key, entry) in _pendingChanges)
+                {
+                    if (entry is null)
+                        loaded.Remove(key);
+                    else
+                        loaded[key] = entry;
+                }
+                EnforceCap(loaded);
+            }
+
+            _cache = loaded;
+            _loadedFromDisk = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogLayer.Core, nameof(ResumeStore), "Resume file temporarily locked; retrying on next access", ex);
+            _cache ??= new Dictionary<string, ResumeEntry>(StringComparer.OrdinalIgnoreCase);
+        }
     }
 
     private Dictionary<string, ResumeEntry> LoadFromDiskUnlocked()
@@ -239,12 +314,13 @@ public sealed class ResumeStore : IDisposable
         if (!File.Exists(_filePath))
             return map;
 
+        // Let transient IOException / UnauthorizedAccessException propagate so Flush() never wipes resume.json.
+        string? json = CrossProcessFileLock.ReadAllTextWithRetry(_filePath);
+        if (string.IsNullOrWhiteSpace(json))
+            return map;
+
         try
         {
-            string? json = CrossProcessFileLock.ReadAllTextWithRetry(_filePath);
-            if (string.IsNullOrWhiteSpace(json))
-                return map;
-
             var loaded = JsonSerializer.Deserialize(json, ResumeJsonContext.Default.DictionaryStringResumeEntry);
             if (loaded is null)
                 return map;
@@ -260,7 +336,7 @@ public sealed class ResumeStore : IDisposable
                 }
             }
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
             AppLog.Error(LogLayer.Core, nameof(ResumeStore), "Resume file unreadable, backing up and starting fresh", ex);
             BackupCorruptFile();

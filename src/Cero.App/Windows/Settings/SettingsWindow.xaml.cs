@@ -32,12 +32,15 @@ public sealed partial class SettingsWindow : Window
 
     private DispatcherTimer? _statusRefreshTimer;
     private IReadOnlyList<PlayerStatus> _cachedPlayerStatuses = [];
+    private readonly SettingsPageContext _ctx;
     private int _statusRefreshVersion;
     private bool _loading;
     private bool _isClosed;
     private bool _hasRefreshedOnce;
+    private static long _lastFontChangeUtcTicks;
+    private IntPtr _selfHwnd;
+    private uint _lastMinSizeDpi;
     private bool _confirmingReload;
-    private long _lastFontChangeUtcTicks;
     private string _activePageTag = "General";
     private Preferences? _lastLocalSnapshot;
 
@@ -68,6 +71,7 @@ public sealed partial class SettingsWindow : Window
         // Owned by its player window so both share a single taskbar button and close together;
         // Minimize and Maximize are disabled to avoid the Win32 owned-window minimize stub.
         IntPtr selfHwnd = WindowNative.GetWindowHandle(this);
+        _selfHwnd = selfHwnd;
         if (ownerHwnd != IntPtr.Zero)
             WindowNativeMethods.SetOwner(selfHwnd, ownerHwnd);
 
@@ -87,6 +91,7 @@ public sealed partial class SettingsWindow : Window
             (int)Math.Round(BaseWidthDip * safeScale),
             (int)Math.Round(BaseHeightDip * safeScale)));
 
+        _lastMinSizeDpi = selfDpi;
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsMinimizable = false;
@@ -125,6 +130,7 @@ public sealed partial class SettingsWindow : Window
             RecordLocalSnapshot = next => _lastLocalSnapshot = next
         };
 
+        _ctx = ctx;
         GeneralPage.Initialize(ctx);
         PlaybackPage.Initialize(ctx);
         VideoPage.Initialize(ctx);
@@ -158,6 +164,7 @@ public sealed partial class SettingsWindow : Window
         RefreshRestartIndicatorsAsync(_store.Current);
 
         _store.Changed += OnStoreChanged;
+        AppWindow.Changed += OnAppWindowChanged;
         Closed += SettingsWindow_Closed;
     }
 
@@ -334,33 +341,33 @@ public sealed partial class SettingsWindow : Window
 
     private async void ReloadPlayer_Click(object sender, RoutedEventArgs e)
     {
-        if (_isClosed || _confirmingReload)
+        if (_isClosed || _confirmingReload || !_ctx.TryBeginDialog())
             return;
-
-        bool onlyOutdated = ReferenceEquals(sender, NavReloadAccentButton);
-        IReadOnlyList<PlayerStatus> players = await Task.Run(_getPlayerStatuses);
-        if (_isClosed || players.Count == 0)
-            return;
-
-        _cachedPlayerStatuses = players;
-
-        Preferences prefs = _store.Current;
-        int[] targetPids = onlyOutdated
-            ? GetOutdatedPids(players, prefs)
-            : players.Select(pl => pl.Pid).ToArray();
-
-        if (targetPids.Length == 0)
-            return;
-
-        if (players.Count <= 1)
-        {
-            TriggerReload(targetPids);
-            return;
-        }
 
         _confirmingReload = true;
         try
         {
+            bool onlyOutdated = ReferenceEquals(sender, NavReloadAccentButton);
+            IReadOnlyList<PlayerStatus> players = await Task.Run(_getPlayerStatuses);
+            if (_isClosed || players.Count == 0)
+                return;
+
+            _cachedPlayerStatuses = players;
+
+            Preferences prefs = _store.Current;
+            int[] targetPids = onlyOutdated
+                ? GetOutdatedPids(players, prefs)
+                : players.Select(pl => pl.Pid).ToArray();
+
+            if (targetPids.Length == 0)
+                return;
+
+            if (players.Count <= 1)
+            {
+                TriggerReload(targetPids);
+                return;
+            }
+
             string message = onlyOutdated
                 ? $"{targetPids.Length} of {players.Count} open Cero windows need a reload to apply your changes. Reload them at their current timestamps and pause states?"
                 : $"{players.Count} Cero windows are currently open. Reload all windows at their current timestamps and pause states?";
@@ -388,6 +395,7 @@ public sealed partial class SettingsWindow : Window
         finally
         {
             _confirmingReload = false;
+            _ctx.EndDialog();
         }
     }
 
@@ -396,7 +404,8 @@ public sealed partial class SettingsWindow : Window
         _store.Flush();
         _resumeStore.Flush();
         _requestReloadPids(targetPids);
-        ScheduleStatusRefresh();
+        if (!_isClosed)
+            ScheduleStatusRefresh();
     }
 
     private void ScheduleStatusRefresh()
@@ -479,6 +488,27 @@ public sealed partial class SettingsWindow : Window
         timer.Start();
     }
 
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (_isClosed || (!args.DidPositionChange && !args.DidSizeChange) || _selfHwnd == IntPtr.Zero)
+            return;
+
+        uint dpi = WindowNativeMethods.GetDpiForWindow(_selfHwnd);
+        if (dpi == 0 || dpi == _lastMinSizeDpi)
+            return;
+
+        _lastMinSizeDpi = dpi;
+        if (sender.Presenter is OverlappedPresenter presenter)
+        {
+            double scale = dpi / 96.0;
+            RectInt32 work = DisplayArea.GetFromWindowId(sender.Id, DisplayAreaFallback.Nearest).WorkArea;
+            int maxW = Math.Max(1, (int)Math.Floor(work.Width * 0.85));
+            int maxH = Math.Max(1, (int)Math.Floor(work.Height * 0.85));
+            presenter.PreferredMinimumWidth = Math.Min(maxW, (int)Math.Round(MinWidthDip * scale));
+            presenter.PreferredMinimumHeight = Math.Min(maxH, (int)Math.Round(MinHeightDip * scale));
+        }
+    }
+
     private void SettingsWindow_Closed(object sender, WindowEventArgs args)
     {
         _isClosed = true;
@@ -489,6 +519,7 @@ public sealed partial class SettingsWindow : Window
             _statusRefreshTimer = null;
         }
 
+        AppWindow.Changed -= OnAppWindowChanged;
         _store.Changed -= OnStoreChanged;
         Closed -= SettingsWindow_Closed;
     }

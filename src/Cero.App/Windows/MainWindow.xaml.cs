@@ -51,6 +51,7 @@ public sealed partial class MainWindow : Window
     private IntPtr _pendingSwapChainPtr;
     private bool _awaitingSwitchFileLoaded;
     private bool _isSwitchCurtainActive;
+    private int _switchCurtainGeneration;
     private int _lastPhysicalWidthPx;
     private int _lastPhysicalHeightPx;
     private int _pendingPhysicalWidthPx;
@@ -355,6 +356,7 @@ public sealed partial class MainWindow : Window
             return;
 
         _isPanelLoaded = true;
+        OsdButtonState.ApplyVisualState(AudioDeviceButton);
         OsdButtonState.ApplyVisualState(SubtitleTrackButton);
         OsdButtonState.ApplyVisualState(ShadersButton);
         OsdButtonState.ApplyVisualState(StatsButton);
@@ -475,6 +477,7 @@ public sealed partial class MainWindow : Window
         if (_isClosing)
             return;
 
+        Interlocked.Increment(ref _switchCurtainGeneration);
         Volatile.Write(ref _awaitingSwitchFileLoaded, true);
         Volatile.Write(ref _isSwitchCurtainActive, true);
         VideoTransitionCurtain.Visibility = Visibility.Visible;
@@ -502,11 +505,23 @@ public sealed partial class MainWindow : Window
         if (!Volatile.Read(ref _isSwitchCurtainActive) || Volatile.Read(ref _awaitingSwitchFileLoaded))
             return;
 
-        DispatcherQueue.TryEnqueue(HideVideoSwitchCurtain);
+        int gen = Volatile.Read(ref _switchCurtainGeneration);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (gen == Volatile.Read(ref _switchCurtainGeneration))
+                HideVideoSwitchCurtain();
+        });
     }
 
-    private void OnSwitchFileFailed(string _) =>
-        DispatcherQueue.TryEnqueue(HideVideoSwitchCurtain);
+    private void OnSwitchFileFailed(string _)
+    {
+        int gen = Volatile.Read(ref _switchCurtainGeneration);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (gen == Volatile.Read(ref _switchCurtainGeneration))
+                HideVideoSwitchCurtain();
+        });
+    }
 
     private void HideVideoSwitchCurtain()
     {
@@ -534,6 +549,7 @@ public sealed partial class MainWindow : Window
         Title = "Cero";
 
         StatsOverlay.Hide();
+        _composer.Transport.ReleaseAwakeLock();
         _composer.Timeline.Reset();
         _composer.Chrome.ClearVideoAspectRatio();
         _composer.Osd.SetTitle("Cero");

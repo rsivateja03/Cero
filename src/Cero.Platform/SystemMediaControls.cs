@@ -13,6 +13,7 @@ public sealed class SystemMediaControls : IDisposable
 {
     private const int ThumbnailDebounceMs = 350;
     private const int ThumbnailMaxSizePx = 512;
+    private const long MaxCoverFileBytes = 16L * 1024 * 1024;
 
     private static readonly string[] CoverNames =
     [
@@ -160,8 +161,8 @@ public sealed class SystemMediaControls : IDisposable
 
             if (coverPath is not null)
             {
-                byte[] coverBytes = await File.ReadAllBytesAsync(coverPath).ConfigureAwait(false);
-                if (!IsVersionCurrent(version))
+                byte[]? coverBytes = await ReadFileBoundedAsync(coverPath, MaxCoverFileBytes).ConfigureAwait(false);
+                if (coverBytes is null || !IsVersionCurrent(version))
                     return;
 
                 var memStream = new InMemoryRandomAccessStream();
@@ -277,6 +278,32 @@ public sealed class SystemMediaControls : IDisposable
         }
     }
 
+    private static async Task<byte[]?> ReadFileBoundedAsync(string path, long maxBytes)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            using var ms = new MemoryStream();
+            byte[] buffer = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await fs.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            {
+                total += read;
+                if (total > maxBytes)
+                    return null;
+
+                ms.Write(buffer, 0, read);
+            }
+
+            return ms.ToArray();
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
     private bool IsVersionCurrent(int version)
     {
         lock (_stateGate)
@@ -320,6 +347,12 @@ public sealed class SystemMediaControls : IDisposable
         SystemMediaTransportControls sender,
         SystemMediaTransportControlsButtonPressedEventArgs args)
     {
+        lock (_stateGate)
+        {
+            if (_disposed)
+                return;
+        }
+
         switch (args.Button)
         {
             case SystemMediaTransportControlsButton.Play:

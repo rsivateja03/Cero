@@ -503,8 +503,8 @@ public sealed partial class MainWindow
         double scaleX = VideoSwapChainPanel.CompositionScaleX > 0 ? VideoSwapChainPanel.CompositionScaleX : 1.0;
         double scaleY = VideoSwapChainPanel.CompositionScaleY > 0 ? VideoSwapChainPanel.CompositionScaleY : 1.0;
         return (
-            Math.Max(1, (int)Math.Round(VideoSwapChainPanel.ActualWidth * scaleX)),
-            Math.Max(1, (int)Math.Round(VideoSwapChainPanel.ActualHeight * scaleY)));
+            Math.Max(1, (int)Math.Ceiling((VideoSwapChainPanel.ActualWidth * scaleX) - 1e-6)),
+            Math.Max(1, (int)Math.Ceiling((VideoSwapChainPanel.ActualHeight * scaleY) - 1e-6)));
     }
 
 }

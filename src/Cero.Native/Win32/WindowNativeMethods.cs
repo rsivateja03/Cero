@@ -23,6 +23,9 @@ public static partial class WindowNativeMethods
 {
     public const int GwlHwndParent = -8;
     public const int SwMinimize = 6;
+    public const int SwRestore = 9;
+    public const uint MonitorDefaultToNearest = 2;
+    public const int MdtEffectiveDpi = 0;
     public const int DwmwaTransitionsForceDisabled = 3;
     public const uint WmSetCursor = 0x0020;
     public const uint WmNcDestroy = 0x0082;
@@ -150,6 +153,25 @@ public static partial class WindowNativeMethods
 
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsIconic(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr MonitorFromRect(in WinRect rect, uint flags);
+
+    [LibraryImport("shcore.dll")]
+    public static partial int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    public static double GetDpiScaleForRect(WinRect rect, double fallbackScale)
+    {
+        IntPtr monitor = MonitorFromRect(in rect, MonitorDefaultToNearest);
+        if (monitor != IntPtr.Zero && GetDpiForMonitor(monitor, MdtEffectiveDpi, out uint dpiX, out _) >= 0 && dpiX > 0)
+            return dpiX / 96.0;
+
+        return fallbackScale;
+    }
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -12,7 +12,7 @@ namespace Cero.Platform;
 /// </summary>
 public sealed unsafe class AudioDisconnectWatcher : IDisposable
 {
-    private const long DebounceTicks = 200 * TimeSpan.TicksPerMillisecond;
+    private const long DebounceMs = 200;
     private const string WasapiPrefix = "wasapi/";
     private const string CaptureEndpointPrefix = "{0.0.1.";
 
@@ -26,6 +26,9 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
         public int RefCount;
     }
 
+    // _lifecycleGate serializes SetEnabled/Dispose (never taken by IMMNotificationClient callbacks).
+    // _gate protects in-memory state only and is never held across COM calls.
+    private readonly Lock _lifecycleGate = new();
     private readonly Lock _gate = new();
     private readonly Action _onDisconnected;
     private readonly uint _selfPid = (uint)Environment.ProcessId;
@@ -34,7 +37,8 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
     private string? _pinnedEndpointKey;
     private string? _activeDefaultRenderId;
     private string? _lastActiveSessionEndpointId;
-    private long _lastNotifyUtcTicks;
+    private long _lastNotifyTickMs = -DebounceMs;
+    private int _generation;
     private bool _enabled;
     private bool _disposed;
 
@@ -47,82 +51,117 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
     public void SetTargetDevice(string? mpvAudioDevice)
     {
         string? nextKey = ExtractEndpointKey(mpvAudioDevice);
-        bool changed;
+        int generation;
+        bool shouldRefresh;
         lock (_gate)
         {
             if (_disposed)
                 return;
 
-            changed = !string.Equals(_pinnedEndpointKey, nextKey, StringComparison.OrdinalIgnoreCase);
-            if (!changed)
+            if (string.Equals(_pinnedEndpointKey, nextKey, StringComparison.OrdinalIgnoreCase))
                 return;
 
             _pinnedEndpointKey = nextKey;
             _lastActiveSessionEndpointId = null;
+            generation = ++_generation;
+            shouldRefresh = _enabled && nextKey is null;
         }
 
-        if (changed)
-            RefreshActiveEndpoint();
+        if (shouldRefresh)
+            QueueRefreshActiveEndpoint(generation);
     }
 
     public void SetEnabled(bool enabled)
     {
         IntPtr enumToRelease = IntPtr.Zero;
         NativeClient* clientToRelease = null;
+        int refreshGeneration = 0;
         bool shouldRefresh = false;
 
-        lock (_gate)
+        lock (_lifecycleGate)
         {
-            if (_disposed || _enabled == enabled)
-                return;
+            lock (_gate)
+            {
+                if (_disposed || _enabled == enabled)
+                    return;
 
-            _enabled = enabled;
+                if (!enabled)
+                {
+                    _enabled = false;
+                    _generation++;
+                    _activeDefaultRenderId = null;
+                    _lastActiveSessionEndpointId = null;
+                    enumToRelease = _enumeratorPtr;
+                    clientToRelease = _clientPtr;
+                    _enumeratorPtr = IntPtr.Zero;
+                    _clientPtr = null;
+                }
+            }
+
             if (enabled)
             {
-                StartLocked();
-                shouldRefresh = _enabled;
-            }
-            else
-            {
-                DetachLocked(out enumToRelease, out clientToRelease);
+                if (TryStart(out IntPtr enumPtr, out NativeClient* client, out string? defaultRenderId))
+                {
+                    lock (_gate)
+                    {
+                        if (_disposed)
+                        {
+                            enumToRelease = enumPtr;
+                            clientToRelease = client;
+                        }
+                        else
+                        {
+                            _enumeratorPtr = enumPtr;
+                            _clientPtr = client;
+                            _activeDefaultRenderId = defaultRenderId;
+                            _enabled = true;
+                            refreshGeneration = ++_generation;
+                            shouldRefresh = _pinnedEndpointKey is null;
+                        }
+                    }
+                }
             }
         }
 
         if (shouldRefresh)
         {
-            RefreshActiveEndpoint();
+            QueueRefreshActiveEndpoint(refreshGeneration);
             return;
         }
 
-        // Unregister outside _gate so an in-flight Core Audio callback cannot deadlock on _gate.
+        // Unregister outside both locks so an in-flight Core Audio callback cannot deadlock.
         CleanupDetached(enumToRelease, clientToRelease);
     }
 
     /// <summary>Caches which render endpoint currently owns Cero's active audio session (for Volume Mixer routing).</summary>
     public void RefreshActiveEndpoint()
     {
-        IntPtr enumPtr = AcquireEnumeratorRef();
-        if (enumPtr == IntPtr.Zero)
-            return;
-
-        string? activeId;
-        try
-        {
-            activeId = FindProcessSessionEndpoints(enumPtr, _selfPid, probeDeviceId: null, out _);
-        }
-        finally
-        {
-            _ = Marshal.Release(enumPtr);
-        }
-
-        if (string.IsNullOrEmpty(activeId))
-            return;
-
+        int generation;
         lock (_gate)
         {
-            if (_enabled && !_disposed)
-                _lastActiveSessionEndpointId = activeId;
+            if (!_enabled || _disposed || _pinnedEndpointKey is not null)
+                return;
+
+            generation = _generation;
         }
+
+        QueueRefreshActiveEndpoint(generation);
+    }
+
+    private void QueueRefreshActiveEndpoint(int generation)
+    {
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            string? activeId = QuerySessionsWithFreshEnumerator(probeDeviceId: null, checkStateDeviceId: null, out bool _, out bool _);
+            if (string.IsNullOrEmpty(activeId))
+                return;
+
+            lock (_gate)
+            {
+                if (_enabled && !_disposed && _generation == generation && _pinnedEndpointKey is null)
+                    _lastActiveSessionEndpointId = activeId;
+            }
+        });
     }
 
     /// <summary>Normalizes <c>wasapi/{guid}</c> and <c>{0.0.0.00000000}.{guid}</c> render IDs to <c>{guid}</c>. Returns null for <c>auto</c> or capture endpoints.</summary>
@@ -188,20 +227,63 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
         return EndpointKeysMatch(disconnectedDeviceId, defaultRenderId);
     }
 
-    private IntPtr AcquireEnumeratorRef()
+    private string? QuerySessionsWithFreshEnumerator(
+        string? probeDeviceId,
+        string? checkStateDeviceId,
+        out bool probeHasSession,
+        out bool checkedDeviceGone)
     {
-        lock (_gate)
-        {
-            if (!_enabled || _disposed || _enumeratorPtr == IntPtr.Zero)
-                return IntPtr.Zero;
+        probeHasSession = false;
+        checkedDeviceGone = false;
 
-            _ = Marshal.AddRef(_enumeratorPtr);
-            return _enumeratorPtr;
+        int comHr = AudioDeviceNative.CoInitializeEx(IntPtr.Zero, AudioDeviceNative.CoInitMultithreaded);
+        bool shouldUninitialize = comHr is AudioDeviceNative.SOk or AudioDeviceNative.SFalse;
+        if (!shouldUninitialize && comHr != AudioDeviceNative.RpcEChangedMode)
+        {
+            AppLog.Debug(LogLayer.Platform, nameof(AudioDisconnectWatcher), $"CoInitializeEx(MTA) failed (HRESULT 0x{comHr:X8}).");
+            return null;
+        }
+
+        IntPtr enumPtr = IntPtr.Zero;
+        try
+        {
+            Guid clsid = AudioDeviceNative.ClsidMMDeviceEnumerator;
+            Guid iid = AudioDeviceNative.IidIMMDeviceEnumerator;
+            int hr = AudioDeviceNative.CoCreateInstance(in clsid, IntPtr.Zero, AudioDeviceNative.ClsCtxAll, in iid, out enumPtr);
+            if (hr < 0 || enumPtr == IntPtr.Zero)
+                return null;
+
+            if (!string.IsNullOrEmpty(checkStateDeviceId))
+            {
+                if (TryGetDeviceState(enumPtr, checkStateDeviceId, out uint state))
+                    checkedDeviceGone = state != AudioDeviceNative.DeviceStateActive;
+
+                if (!checkedDeviceGone)
+                    return null;
+            }
+
+            return FindProcessSessionEndpoints(enumPtr, _selfPid, probeDeviceId, out probeHasSession);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Debug(LogLayer.Platform, nameof(AudioDisconnectWatcher), "Core Audio query failed", ex);
+            return null;
+        }
+        finally
+        {
+            if (enumPtr != IntPtr.Zero)
+                Marshal.Release(enumPtr);
+            if (shouldUninitialize)
+                AudioDeviceNative.CoUninitialize();
         }
     }
 
-    private void StartLocked()
+    private bool TryStart(out IntPtr registeredEnumPtr, out NativeClient* registeredClient, out string? defaultRenderId)
     {
+        registeredEnumPtr = IntPtr.Zero;
+        registeredClient = null;
+        defaultRenderId = null;
+
         IntPtr enumPtr = IntPtr.Zero;
         NativeClient* client = null;
         try
@@ -212,17 +294,16 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
             if (hr < 0 || enumPtr == IntPtr.Zero)
             {
                 AppLog.Warn(LogLayer.Platform, nameof(AudioDisconnectWatcher), $"CoCreateInstance(MMDeviceEnumerator) failed (HRESULT 0x{hr:X8}).");
-                _enabled = false;
-                return;
+                return false;
             }
 
-            _activeDefaultRenderId = TryGetDefaultRenderDeviceId(enumPtr);
+            defaultRenderId = TryGetDefaultRenderDeviceId(enumPtr);
 
+            client = (NativeClient*)NativeMemory.AllocZeroed((nuint)sizeof(NativeClient));
+            client->RefCount = 1;
             GCHandle gcHandle = GCHandle.Alloc(this, GCHandleType.Normal);
-            client = (NativeClient*)NativeMemory.Alloc((nuint)sizeof(NativeClient));
             client->Vtable = NotificationVtable;
             client->WatcherHandle = GCHandle.ToIntPtr(gcHandle);
-            client->RefCount = 1;
 
             IntPtr* vtable = *(IntPtr**)enumPtr;
             var register = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int>)vtable[AudioDeviceNative.EnumRegisterCallbackSlot];
@@ -231,15 +312,13 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
             {
                 AppLog.Warn(LogLayer.Platform, nameof(AudioDisconnectWatcher), $"RegisterEndpointNotificationCallback failed (HRESULT 0x{regHr:X8}).");
                 ReleaseClient(client);
-                client = null;
                 Marshal.Release(enumPtr);
-                enumPtr = IntPtr.Zero;
-                _enabled = false;
-                return;
+                return false;
             }
 
-            _enumeratorPtr = enumPtr;
-            _clientPtr = client;
+            registeredEnumPtr = enumPtr;
+            registeredClient = client;
+            return true;
         }
         catch (Exception ex)
         {
@@ -248,18 +327,8 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
                 ReleaseClient(client);
             if (enumPtr != IntPtr.Zero)
                 Marshal.Release(enumPtr);
-            _enabled = false;
+            return false;
         }
-    }
-
-    private void DetachLocked(out IntPtr enumPtr, out NativeClient* client)
-    {
-        enumPtr = _enumeratorPtr;
-        client = _clientPtr;
-        _enumeratorPtr = IntPtr.Zero;
-        _clientPtr = null;
-        _activeDefaultRenderId = null;
-        _lastActiveSessionEndpointId = null;
     }
 
     private static void CleanupDetached(IntPtr enumPtr, NativeClient* client)
@@ -295,8 +364,8 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
 
         string? pinnedKey;
         string? defaultId;
-        string? lastActiveId;
-        IntPtr enumPtr;
+        int generation;
+        bool isPinnedMatch = false;
         lock (_gate)
         {
             if (!_enabled || _disposed)
@@ -304,43 +373,63 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
 
             pinnedKey = _pinnedEndpointKey;
             defaultId = _activeDefaultRenderId;
-            lastActiveId = _lastActiveSessionEndpointId;
-            enumPtr = _enumeratorPtr;
-            if (pinnedKey is null && enumPtr != IntPtr.Zero)
-                _ = Marshal.AddRef(enumPtr);
-            else
-                enumPtr = IntPtr.Zero;
-        }
+            generation = _generation;
 
-        string? activeSessionId = null;
-        bool disconnectedHasSession = false;
-        if (enumPtr != IntPtr.Zero)
-        {
-            try
+            if (pinnedKey is not null)
             {
-                activeSessionId = FindProcessSessionEndpoints(enumPtr, _selfPid, deviceId, out disconnectedHasSession);
-            }
-            finally
-            {
-                _ = Marshal.Release(enumPtr);
+                if (EndpointKeysMatch(deviceId, pinnedKey))
+                    isPinnedMatch = true;
+                else
+                    return;
             }
         }
 
-        bool shouldNotify = false;
-        lock (_gate)
+        // Never call back into MMDevice / IAudioSessionManager2 or invoke subscriber code inside IMMNotificationClient.
+        if (pinnedKey is not null)
         {
-            if (!_enabled || _disposed)
-                return;
+            if (isPinnedMatch)
+            {
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    bool shouldNotify = false;
+                    lock (_gate)
+                    {
+                        if (_enabled && !_disposed && _generation == generation)
+                            shouldNotify = TryConsumeDebounceLocked();
+                    }
 
-            if (!string.IsNullOrEmpty(activeSessionId) && !EndpointKeysMatch(activeSessionId, deviceId))
-                _lastActiveSessionEndpointId = activeSessionId;
-
-            if (ShouldPauseOnDisconnect(deviceId, pinnedKey, defaultId, activeSessionId, lastActiveId, disconnectedHasSession))
-                shouldNotify = TryConsumeDebounceLocked();
+                    if (shouldNotify)
+                        _onDisconnected();
+                });
+            }
+            return;
         }
 
-        if (shouldNotify)
-            _onDisconnected();
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            string? activeSessionId = QuerySessionsWithFreshEnumerator(
+                probeDeviceId: deviceId,
+                checkStateDeviceId: null,
+                out bool disconnectedHasSession,
+                out bool _);
+
+            bool shouldNotify = false;
+            lock (_gate)
+            {
+                if (!_enabled || _disposed || _generation != generation || _pinnedEndpointKey is not null)
+                    return;
+
+                string? currentLastActive = _lastActiveSessionEndpointId;
+                if (!string.IsNullOrEmpty(activeSessionId) && !EndpointKeysMatch(activeSessionId, deviceId))
+                    _lastActiveSessionEndpointId = activeSessionId;
+
+                if (ShouldPauseOnDisconnect(deviceId, _pinnedEndpointKey, defaultId, activeSessionId, currentLastActive, disconnectedHasSession))
+                    shouldNotify = TryConsumeDebounceLocked();
+            }
+
+            if (shouldNotify)
+                _onDisconnected();
+        });
     }
 
     private void HandleDefaultDeviceChanged(int flow, int role, string? newDefaultId)
@@ -349,9 +438,7 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
             return;
 
         string? previousId;
-        string? pinnedKey;
-        string? lastActiveId;
-        IntPtr enumPtr;
+        int generation;
         lock (_gate)
         {
             if (!_enabled || _disposed)
@@ -359,67 +446,54 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
 
             previousId = _activeDefaultRenderId;
             _activeDefaultRenderId = newDefaultId;
-            pinnedKey = _pinnedEndpointKey;
-            lastActiveId = _lastActiveSessionEndpointId;
+            generation = _generation;
 
-            if (pinnedKey is not null ||
+            if (_pinnedEndpointKey is not null ||
                 string.IsNullOrEmpty(previousId) ||
                 string.Equals(previousId, newDefaultId, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
-
-            enumPtr = _enumeratorPtr;
-            if (enumPtr != IntPtr.Zero)
-                _ = Marshal.AddRef(enumPtr);
         }
 
-        bool prevGone = string.IsNullOrEmpty(newDefaultId);
-        string? activeSessionId = null;
-        bool prevHasSession = false;
-        if (enumPtr != IntPtr.Zero)
+        bool assumeGone = string.IsNullOrEmpty(newDefaultId);
+        ThreadPool.QueueUserWorkItem(_ =>
         {
-            try
-            {
-                if (!prevGone && TryGetDeviceState(enumPtr, previousId, out uint prevState))
-                    prevGone = prevState != AudioDeviceNative.DeviceStateActive;
+            string? activeSessionId = QuerySessionsWithFreshEnumerator(
+                probeDeviceId: previousId,
+                checkStateDeviceId: assumeGone ? null : previousId,
+                out bool prevHasSession,
+                out bool checkedDeviceGone);
 
-                if (prevGone)
-                    activeSessionId = FindProcessSessionEndpoints(enumPtr, _selfPid, previousId, out prevHasSession);
-            }
-            finally
-            {
-                _ = Marshal.Release(enumPtr);
-            }
-        }
-
-        if (!prevGone)
-            return;
-
-        bool shouldNotify = false;
-        lock (_gate)
-        {
-            if (!_enabled || _disposed)
+            if (!assumeGone && !checkedDeviceGone)
                 return;
 
-            if (!string.IsNullOrEmpty(activeSessionId) && !EndpointKeysMatch(activeSessionId, previousId))
-                _lastActiveSessionEndpointId = activeSessionId;
+            bool shouldNotify = false;
+            lock (_gate)
+            {
+                if (!_enabled || _disposed || _generation != generation || _pinnedEndpointKey is not null)
+                    return;
 
-            if (ShouldPauseOnDisconnect(previousId, pinnedKey, previousId, activeSessionId, lastActiveId, prevHasSession))
-                shouldNotify = TryConsumeDebounceLocked();
-        }
+                string? currentLastActive = _lastActiveSessionEndpointId;
+                if (!string.IsNullOrEmpty(activeSessionId) && !EndpointKeysMatch(activeSessionId, previousId))
+                    _lastActiveSessionEndpointId = activeSessionId;
 
-        if (shouldNotify)
-            _onDisconnected();
+                if (ShouldPauseOnDisconnect(previousId, _pinnedEndpointKey, previousId, activeSessionId, currentLastActive, prevHasSession))
+                    shouldNotify = TryConsumeDebounceLocked();
+            }
+
+            if (shouldNotify)
+                _onDisconnected();
+        });
     }
 
     private bool TryConsumeDebounceLocked()
     {
-        long now = DateTime.UtcNow.Ticks;
-        if (now - _lastNotifyUtcTicks < DebounceTicks)
+        long now = Environment.TickCount64;
+        if (now - _lastNotifyTickMs < DebounceMs)
             return false;
 
-        _lastNotifyUtcTicks = now;
+        _lastNotifyTickMs = now;
         return true;
     }
 
@@ -655,14 +729,23 @@ public sealed unsafe class AudioDisconnectWatcher : IDisposable
     {
         IntPtr enumToRelease;
         NativeClient* clientToRelease;
-        lock (_gate)
+        lock (_lifecycleGate)
         {
-            if (_disposed)
-                return;
+            lock (_gate)
+            {
+                if (_disposed)
+                    return;
 
-            _disposed = true;
-            _enabled = false;
-            DetachLocked(out enumToRelease, out clientToRelease);
+                _disposed = true;
+                _enabled = false;
+                _generation++;
+                _activeDefaultRenderId = null;
+                _lastActiveSessionEndpointId = null;
+                enumToRelease = _enumeratorPtr;
+                clientToRelease = _clientPtr;
+                _enumeratorPtr = IntPtr.Zero;
+                _clientPtr = null;
+            }
         }
 
         CleanupDetached(enumToRelease, clientToRelease);

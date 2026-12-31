@@ -16,13 +16,20 @@ public sealed class DropController
     private readonly PlayerSession _session;
     private readonly PlaylistController _playlist;
     private readonly ToastController _toast;
+    private readonly Func<bool>? _isDisposed;
 
-    public DropController(IMediaEngine engine, PlayerSession session, PlaylistController playlist, ToastController toast)
+    public DropController(
+        IMediaEngine engine,
+        PlayerSession session,
+        PlaylistController playlist,
+        ToastController toast,
+        Func<bool>? isDisposed = null)
     {
         _engine = engine;
         _session = session;
         _playlist = playlist;
         _toast = toast;
+        _isDisposed = isDisposed;
     }
 
     public void HandleDragOver(DragEventArgs e)
@@ -45,7 +52,7 @@ public sealed class DropController
                 return;
 
             IReadOnlyList<IStorageItem> items = await e.DataView.GetStorageItemsAsync();
-            if (items.Count == 0)
+            if ((_isDisposed?.Invoke() ?? false) || items.Count == 0)
                 return;
 
             if (items[0] is StorageFolder folder)

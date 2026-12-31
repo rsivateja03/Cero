@@ -20,6 +20,7 @@ public static class ReloadGate
     private const string PipePrefix = "Cero_Reload_";
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly TimeSpan IoTimeout = TimeSpan.FromSeconds(1.5);
+    private static readonly Lock LifecycleGate = new();
     private static readonly Lock Gate = new();
 
     private static CancellationTokenSource? _cts;
@@ -35,23 +36,45 @@ public static class ReloadGate
     {
         ArgumentNullException.ThrowIfNull(onReloadRequested);
 
-        lock (Gate)
+        lock (LifecycleGate)
         {
-            ShutdownLocked();
-            _onReloadRequested = onReloadRequested;
-            _getStatusLine = getStatusLine;
-            _cts = new CancellationTokenSource();
-            CancellationToken ct = _cts.Token;
-            _serverTask = Task.Run(() => RunServerAsync(PipeNameForPid(Environment.ProcessId), ct), ct);
+            StopCurrentServer();
+
+            CancellationTokenSource newCts = new();
+            lock (Gate)
+            {
+                _onReloadRequested = onReloadRequested;
+                _getStatusLine = getStatusLine;
+                _cts = newCts;
+                CancellationToken ct = newCts.Token;
+                _serverTask = Task.Run(() => RunServerAsync(PipeNameForPid(Environment.ProcessId), ct), ct);
+            }
         }
     }
 
     public static void Shutdown()
     {
+        lock (LifecycleGate)
+        {
+            StopCurrentServer();
+        }
+    }
+
+    private static void StopCurrentServer()
+    {
+        CancellationTokenSource? oldCts;
+        Task? oldTask;
         lock (Gate)
         {
-            ShutdownLocked();
+            _onReloadRequested = null;
+            _getStatusLine = null;
+            oldCts = _cts;
+            oldTask = _serverTask;
+            _cts = null;
+            _serverTask = null;
         }
+
+        StopServer(oldCts, oldTask);
     }
 
     public static int CountRunningInstances()
@@ -315,18 +338,29 @@ public static class ReloadGate
                 using var reader = new StreamReader(server, Utf8NoBom, leaveOpen: true);
                 string? command = (await reader.ReadLineAsync(timeoutCts.Token).ConfigureAwait(false))?.Trim();
 
+                if (ct.IsCancellationRequested)
+                    break;
+
                 if (string.Equals(command, "reload", StringComparison.OrdinalIgnoreCase))
                 {
                     Action? callback;
                     lock (Gate)
+                    {
+                        if (ct.IsCancellationRequested)
+                            break;
                         callback = _onReloadRequested;
+                    }
                     callback?.Invoke();
                 }
                 else if (string.Equals(command, "status", StringComparison.OrdinalIgnoreCase))
                 {
                     Func<string>? getter;
                     lock (Gate)
+                    {
+                        if (ct.IsCancellationRequested)
+                            break;
                         getter = _getStatusLine;
+                    }
                     string reply = getter?.Invoke() ?? string.Empty;
                     using var writer = new StreamWriter(server, Utf8NoBom, leaveOpen: true) { AutoFlush = false };
                     await writer.WriteLineAsync(reply.AsMemory(), timeoutCts.Token).ConfigureAwait(false);
@@ -355,15 +389,8 @@ public static class ReloadGate
         }
     }
 
-    private static void ShutdownLocked()
+    private static void StopServer(CancellationTokenSource? cts, Task? serverTask)
     {
-        _onReloadRequested = null;
-        _getStatusLine = null;
-        CancellationTokenSource? cts = _cts;
-        Task? serverTask = _serverTask;
-        _cts = null;
-        _serverTask = null;
-
         if (cts is null)
             return;
 

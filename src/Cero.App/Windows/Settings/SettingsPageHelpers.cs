@@ -44,6 +44,18 @@ internal sealed class SettingsPageContext
     public required Action NotifyFontsChanged { get; init; }
     public required Action RebuildShortcuts { get; init; }
     public required Action<Preferences> RecordLocalSnapshot { get; init; }
+    private bool _isDialogOpen;
+
+    public bool TryBeginDialog()
+    {
+        if (_isDialogOpen)
+            return false;
+
+        _isDialogOpen = true;
+        return true;
+    }
+
+    public void EndDialog() => _isDialogOpen = false;
 
     public void RunSuppressed(Action action)
     {

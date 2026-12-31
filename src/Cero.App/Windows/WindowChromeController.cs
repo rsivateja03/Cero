@@ -109,12 +109,28 @@ public sealed class WindowChromeController : IDisposable
 
         if (IsFullscreen)
         {
-            // Clicking Restore in fullscreen returns cleanly to a normal Restored window.
+            // Snapshot restored bounds before RestoreOverlapped() fires OnAppWindowChanged synchronously.
+            bool hadBounds = _hasRestoredBounds;
+            RectInt32 restoredBounds = _lastRestoredBounds;
             _wasMaximizedBeforeFullscreen = false;
             WithTransitionsDisabled(() =>
             {
                 RestoreOverlapped();
                 _overlapped.Restore();
+                if (hadBounds)
+                {
+                    _window.AppWindow.MoveAndResize(restoredBounds);
+                    if (_fitWindowToVideo && _videoAspectRatio > 0)
+                        ApplyVideoAspectFit();
+                }
+                else if (_fitWindowToVideo && _videoAspectRatio > 0)
+                {
+                    ApplyVideoAspectFit();
+                }
+                else
+                {
+                    ApplyFixedAutofit();
+                }
             });
             return;
         }
@@ -179,14 +195,16 @@ public sealed class WindowChromeController : IDisposable
         }
         else
         {
+            bool hadBounds = _hasRestoredBounds;
+            RectInt32 restoredBounds = _lastRestoredBounds;
             WithTransitionsDisabled(() =>
             {
                 RestoreOverlapped();
                 if (_wasMaximizedBeforeFullscreen)
                     _overlapped.Maximize();
-                else if (_hasRestoredBounds)
+                else if (hadBounds)
                 {
-                    _window.AppWindow.MoveAndResize(_lastRestoredBounds);
+                    _window.AppWindow.MoveAndResize(restoredBounds);
                     if (_fitWindowToVideo && _videoAspectRatio > 0)
                         ApplyVideoAspectFit();
                 }
@@ -230,7 +248,17 @@ public sealed class WindowChromeController : IDisposable
             DisplayAreaFallback.Nearest);
         RectInt32 work = area.WorkArea;
 
-        var (minW, minH) = GetMinimumOuterSizePx(work, GetDpiScale());
+        var targetRect = new WinRect
+        {
+            Left = savedX,
+            Top = savedY,
+            Right = savedX + Math.Max(1, targetW),
+            Bottom = savedY + Math.Max(1, targetH)
+        };
+        double currentScale = GetDpiScale();
+        double targetScale = WindowNativeMethods.GetDpiScaleForRect(targetRect, currentScale);
+
+        var (minW, minH) = GetMinimumOuterSizePx(work, targetScale);
         targetW = Math.Clamp(targetW, minW, Math.Max(minW, work.Width));
         targetH = Math.Clamp(targetH, minH, Math.Max(minH, work.Height));
 
@@ -246,7 +274,10 @@ public sealed class WindowChromeController : IDisposable
             if (appliedSize)
             {
                 _hasCustomWindowSize = true;
-                var (frameW, frameH) = GetFrameInsetsPx();
+                var (curFrameW, curFrameH) = GetFrameInsetsPx();
+                double scaleRatio = currentScale > 0 ? targetScale / currentScale : 1.0;
+                int frameW = (int)Math.Round(curFrameW * scaleRatio);
+                int frameH = (int)Math.Round(curFrameH * scaleRatio);
                 int clientW = Math.Max(1, targetW - frameW);
                 int clientH = Math.Max(1, targetH - frameH);
                 _manualBoxFraction = AspectFitCalculator.ComputeBoxFraction(
@@ -267,7 +298,13 @@ public sealed class WindowChromeController : IDisposable
 
     public void RestoreIfMinimized()
     {
-        if (!_disposed && _overlapped.State == OverlappedPresenterState.Minimized)
+        if (_disposed)
+            return;
+
+        IntPtr hwnd = Hwnd;
+        if (hwnd != IntPtr.Zero && WindowNativeMethods.IsIconic(hwnd))
+            _ = WindowNativeMethods.ShowWindow(hwnd, WindowNativeMethods.SwRestore);
+        else if (_overlapped.State == OverlappedPresenterState.Minimized)
             _overlapped.Restore();
     }
 
@@ -635,6 +672,34 @@ public sealed class WindowChromeController : IDisposable
                 newClientH = candidateH;
             else
                 newClientW = Math.Max(1, (int)Math.Round(clientH * ratio));
+        }
+
+        RectInt32 work = GetCurrentWorkArea();
+        var (minOuterW, minOuterH) = GetMinimumOuterSizePx(work, GetDpiScale());
+        int minClientW = Math.Max(1, minOuterW - frameW);
+        int minClientH = Math.Max(1, minOuterH - frameH);
+        int maxClientW = Math.Max(minClientW, work.Width - frameW);
+        int maxClientH = Math.Max(minClientH, work.Height - frameH);
+
+        int clampedW = Math.Clamp(newClientW, minClientW, maxClientW);
+        int clampedH = Math.Clamp(newClientH, minClientH, maxClientH);
+        if (clampedW != newClientW || clampedH != newClientH)
+        {
+            // Project the free axis directly from the exact ratio when pinned to a bound to avoid rounding jitter.
+            double scaleW = newClientW > 0 ? (double)clampedW / newClientW : 1.0;
+            double scaleH = newClientH > 0 ? (double)clampedH / newClientH : 1.0;
+            bool isExpandingClamp = scaleW > 1.0 || scaleH > 1.0;
+            bool pinWidth = isExpandingClamp ? scaleW >= scaleH : scaleW <= scaleH;
+            if (pinWidth)
+            {
+                newClientW = clampedW;
+                newClientH = Math.Clamp((int)Math.Round(newClientW / ratio), minClientH, maxClientH);
+            }
+            else
+            {
+                newClientH = clampedH;
+                newClientW = Math.Clamp((int)Math.Round(newClientH * ratio), minClientW, maxClientW);
+            }
         }
 
         int newOuterW = newClientW + frameW;

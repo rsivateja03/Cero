@@ -67,7 +67,7 @@ public static class PlayerContextMenuBuilder
         }
 
         if (prefs.ShowCtxPlaylist)
-            AddItem(items, "Playlist", state.HasPlaylistItems, actions.TogglePlaylist);
+            AddItem(items, "Playlist", state.HasMedia && state.HasPlaylistItems, actions.TogglePlaylist);
 
         if (prefs.ShowCtxAudio)
             AddSubMenu(items, "Audio", state.HasMedia && state.HasAudioTracks, actions.PopulateAudioItems);
@@ -82,7 +82,7 @@ public static class PlayerContextMenuBuilder
             AddSubMenu(items, "Chapters", state.HasMedia && state.HasChapters, actions.PopulateChapterItems);
 
         if (prefs.ShowCtxShaders)
-            AddSubMenu(items, "Shaders", state.HasShaders, actions.PopulateShaderItems);
+            AddSubMenu(items, "Shaders", state.HasMedia && state.HasShaders, actions.PopulateShaderItems);
 
         if (prefs.ShowCtxSpeed)
             AddSubMenu(items, "Speed", state.HasMedia, actions.PopulateSpeedItems);

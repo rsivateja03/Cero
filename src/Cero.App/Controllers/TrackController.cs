@@ -25,7 +25,7 @@ public sealed class TrackController : IDisposable
     private string? _lastAudioTrackId;
     private string? _lastAudioTrackLang;
 
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public TrackController(
         IMediaEngine engine,
@@ -253,6 +253,9 @@ public sealed class TrackController : IDisposable
 
     private void OnEngineFileLoaded()
     {
+        if (_disposed)
+            return;
+
         ApplySubtitlePolicyCore(_preferencesStore.Current);
 
         _dispatcher.TryEnqueue(() =>

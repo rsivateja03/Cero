@@ -135,7 +135,7 @@ public sealed class OsdController : IDisposable
             _hideTimer.Stop();
             SetVisible(true);
         }
-        else if (_isVisible)
+        else if (_isVisible && !_isContextMenuOpen)
         {
             _hideTimer.Stop();
             _hideTimer.Start();
@@ -358,7 +358,7 @@ public sealed class OsdController : IDisposable
             return;
         }
 
-        if (_isVisible && !_hideTimer.IsEnabled)
+        if (_isVisible && !_isContextMenuOpen && !_hideTimer.IsEnabled)
             _hideTimer.Start();
     }
 
@@ -370,7 +370,7 @@ public sealed class OsdController : IDisposable
         ExitEmptyShell();
         SetVisible(true);
         _hideTimer.Stop();
-        if (!ShouldHoldVisible)
+        if (!ShouldHoldVisible && !_isContextMenuOpen)
             _hideTimer.Start();
     }
 
@@ -537,7 +537,7 @@ public sealed class OsdController : IDisposable
     private void OnHideTick(object? sender, object e)
     {
         _hideTimer.Stop();
-        if (!_session.HasMedia || ShouldHoldVisible)
+        if (!_session.HasMedia || ShouldHoldVisible || _isContextMenuOpen)
             return;
 
         SetVisible(false);

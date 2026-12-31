@@ -374,7 +374,7 @@ public sealed partial class MainWindow
         if (!_composer.Session.HasMedia)
             return;
 
-        if (await PickSingleFileAsync(MediaExtensions.Subtitle) is string path)
+        if (await PickSingleFileAsync(MediaExtensions.Subtitle) is string path && _composer.Session.HasMedia && !_isClosing)
         {
             _composer.Engine.AddSubtitle(path);
             _composer.Toast.Show($"Subtitle loaded: {Path.GetFileName(path)}", icon: AppIconId.Subtitles);
@@ -386,7 +386,7 @@ public sealed partial class MainWindow
         if (!_composer.Session.HasMedia)
             return;
 
-        if (await PickSingleFileAsync(MediaExtensions.Audio) is string path)
+        if (await PickSingleFileAsync(MediaExtensions.Audio) is string path && _composer.Session.HasMedia && !_isClosing)
         {
             _composer.Engine.AddAudio(path);
             _composer.Toast.Show($"Audio loaded: {Path.GetFileName(path)}", icon: AppIconId.Audio);

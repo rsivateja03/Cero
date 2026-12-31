@@ -174,7 +174,7 @@ public static class BackupArchive
             {
                 try
                 {
-                    string manifestJson = ReadEntryText(manifestEntry);
+                    string manifestJson = ReadEntryTextBounded(manifestEntry, MaxSingleFileBytes);
                     manifest = JsonSerializer.Deserialize(manifestJson, BackupJsonContext.Default.BackupManifest);
                     if (manifest is not null && (manifest.FormatVersion < 1 || manifest.FormatVersion > CurrentFormatVersion))
                     {
@@ -188,7 +188,7 @@ public static class BackupArchive
                 }
             }
 
-            string settingsJson = ReadEntryText(settingsEntry);
+            string settingsJson = ReadEntryTextBounded(settingsEntry, MaxSingleFileBytes);
             using JsonDocument doc = JsonDocument.Parse(settingsJson);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
@@ -212,7 +212,7 @@ public static class BackupArchive
 
             var shaderSet = new HashSet<string>(shaderNames, StringComparer.OrdinalIgnoreCase);
             var missingReferencedShaders = new List<string>();
-            PreferencesModel? parsed = JsonSerializer.Deserialize(settingsJson, PreferencesJsonContext.Default.Preferences);
+            PreferencesModel? parsed = PreferencesStore.DeserializeWithLegacyMigration(settingsJson);
             if (parsed?.ShaderPaths is not null)
             {
                 foreach (string rawPath in parsed.ShaderPaths)
@@ -234,7 +234,7 @@ public static class BackupArchive
                 SettingsJson: settingsJson);
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or ArgumentException or IOException or UnauthorizedAccessException)
         {
             error = $"Could not read backup file: {ex.Message}";
             return false;
@@ -301,7 +301,7 @@ public static class BackupArchive
                 }
             }
 
-            PreferencesModel? importedRaw = JsonSerializer.Deserialize(preview.SettingsJson, PreferencesJsonContext.Default.Preferences);
+            PreferencesModel? importedRaw = PreferencesStore.DeserializeWithLegacyMigration(preview.SettingsJson);
             if (importedRaw is null)
                 return new BackupImportResult(false, "Backup settings.json is empty or invalid.", 0, 0, 0, 0);
 
@@ -364,7 +364,7 @@ public static class BackupArchive
                 MissingSettingsDefaulted: preview.MissingSettingKeys.Count,
                 DeprecatedSettingsIgnored: preview.DeprecatedSettingKeys.Count);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidDataException)
         {
             AppLog.Error(LogLayer.Core, nameof(BackupArchive), "Backup import failed", ex);
             return new BackupImportResult(false, ex.Message, 0, 0, 0, 0);
@@ -387,11 +387,26 @@ public static class BackupArchive
         writer.Write(content);
     }
 
-    private static string ReadEntryText(ZipArchiveEntry entry)
+    private static string ReadEntryTextBounded(ZipArchiveEntry entry, long maxBytes)
     {
-        using Stream stream = entry.Open();
-        using var reader = new StreamReader(stream, Utf8NoBom);
-        return reader.ReadToEnd();
+        using Stream input = entry.Open();
+        using var output = new MemoryStream();
+        byte[] buffer = new byte[16384];
+        long total = 0;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > maxBytes)
+                throw new InvalidDataException($"Backup entry '{entry.Name}' exceeds maximum allowed size.");
+
+            output.Write(buffer, 0, read);
+        }
+
+        byte[] buf = output.GetBuffer();
+        int len = (int)output.Length;
+        int offset = (len >= 3 && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF) ? 3 : 0;
+        return Utf8NoBom.GetString(buf, offset, len - offset);
     }
 
     private static long ExtractEntryBounded(ZipArchiveEntry entry, string destinationPath, long maxSingleBytes, long remainingTotalBytes)

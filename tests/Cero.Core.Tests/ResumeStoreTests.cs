@@ -104,6 +104,21 @@ public sealed class ResumeStoreTests : IDisposable
         Assert.Equal(0, reloaded.Count);
     }
 
+    [Fact]
+    public void Dispose_FlushesPendingWriteWithoutThrowing()
+    {
+        string resumePath = Path.Combine(_tempDir, "dirty-dispose.json");
+        string backupPath = Path.Combine(_tempDir, "dirty-dispose.bak.json");
+
+        using (var store = new ResumeStore(resumePath, backupPath, TimeSpan.FromSeconds(30)))
+        {
+            store.Set("dirty.mkv", 42.0);
+        }
+
+        using var reloaded = new ResumeStore(resumePath, backupPath);
+        Assert.Equal(42.0, reloaded.Get("dirty.mkv"));
+    }
+
     private sealed class ManualTimeProvider(DateTimeOffset startUtc) : TimeProvider
     {
         private DateTimeOffset _now = startUtc;

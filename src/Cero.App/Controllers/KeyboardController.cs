@@ -123,7 +123,7 @@ public sealed class KeyboardController
         var chord = new ShortcutChord(ctrl, shift, alt, e.Key);
         if (_keymap.TryGetValue(chord, out ShortcutAction action))
         {
-            if (!_session.HasMedia && !IsEmptyStateAction(action))
+            if (!_session.HasMedia && !IsEmptyStateAction(action, _shortcutsOverlay.IsOpen))
                 return false;
 
             ExecuteAction(action);
@@ -144,8 +144,9 @@ public sealed class KeyboardController
         return false;
     }
 
-    private static bool IsEmptyStateAction(ShortcutAction action) =>
-        action is ShortcutAction.OpenFile or ShortcutAction.OpenSettings or ShortcutAction.CloseWindow;
+    private static bool IsEmptyStateAction(ShortcutAction action, bool shortcutsOverlayOpen) =>
+        action is ShortcutAction.OpenFile or ShortcutAction.OpenSettings or ShortcutAction.CloseWindow ||
+        (shortcutsOverlayOpen && action == ShortcutAction.ToggleShortcutsOverlay);
 
     private void ExecuteCustomShortcut(CustomShortcut custom)
     {

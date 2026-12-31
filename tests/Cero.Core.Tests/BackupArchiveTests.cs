@@ -57,6 +57,10 @@ public sealed class BackupArchiveTests : IDisposable
         Assert.Equal(1, result.ShadersImported);
         Assert.Equal(1, result.FontsImported);
         Assert.Equal(15, store.Current.SeekStepSeconds);
+        // Omitted true-default flags in partial backups must remain true, not flip to default(bool).
+        Assert.True(store.Current.KeepOsdOnPause);
+        Assert.True(store.Current.SubsOnByDefault);
+        Assert.True(store.Current.AudioPitchCorrection);
         Assert.True(File.Exists(keepShader));
         Assert.Equal("// new shader", File.ReadAllText(Path.Combine(dstShaders, "shared.glsl")));
         Assert.Contains(store.Current.ShaderPaths, p => Path.GetFileName(p) == "keep.glsl");
@@ -96,6 +100,31 @@ public sealed class BackupArchiveTests : IDisposable
 
         Assert.False(BackupArchive.TryInspect(archivePath, out _, out string err));
         Assert.Contains("format version", err, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TryInspect_AcceptsUtf8BomAndRejectsDuplicateKeys()
+    {
+        string bomArchive = Path.Combine(_tempDir, "bom.backup");
+        using (var zip = ZipFile.Open(bomArchive, ZipArchiveMode.Create))
+        {
+            using (var sw = new StreamWriter(zip.CreateEntry("manifest.json").Open(), new System.Text.UTF8Encoding(true)))
+                sw.Write("{\"FormatVersion\":1,\"AppVersion\":\"1.0.0\",\"CreatedUtc\":\"2026-12-28T00:00:00Z\",\"ShaderCount\":0,\"FontCount\":0}");
+            using (var sw = new StreamWriter(zip.CreateEntry("settings.json").Open(), new System.Text.UTF8Encoding(true)))
+                sw.Write("{\"SeekStepSeconds\":15}");
+        }
+
+        Assert.True(BackupArchive.TryInspect(bomArchive, out BackupPreview? preview, out string err), err);
+        Assert.NotNull(preview?.Manifest);
+
+        string dupArchive = Path.Combine(_tempDir, "dup.backup");
+        using (var zip = ZipFile.Open(dupArchive, ZipArchiveMode.Create))
+        {
+            using (var sw = new StreamWriter(zip.CreateEntry("settings.json").Open()))
+                sw.Write("{\"SeekStepSeconds\":5,\"SeekStepSeconds\":15}");
+        }
+
+        Assert.False(BackupArchive.TryInspect(dupArchive, out _, out _));
     }
 }
 

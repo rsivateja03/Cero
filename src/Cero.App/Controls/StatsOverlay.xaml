@@ -21,7 +21,7 @@
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled"
             IsTabStop="False">
-            <StackPanel Spacing="8">
+            <StackPanel x:Name="StatsContentPanel" Spacing="8">
                 <!-- Header: Single-line scrolling filename + optional title + compact format badges -->
                 <StackPanel Spacing="5">
                     <Grid

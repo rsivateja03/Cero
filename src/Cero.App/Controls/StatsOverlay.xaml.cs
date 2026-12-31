@@ -39,6 +39,7 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
     private bool _livePulseOn = true;
     private bool _isVisible;
     private bool _disposed;
+    private string _lastBadgesSignature = string.Empty;
 
     public bool IsOpen => _isVisible;
     public event Action<bool>? VisibilityChanged;
@@ -54,6 +55,9 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
 
         _fileNameMarquee = new MarqueeState(StatFileNameContainer, StatFileName, StatFileNameTransform, 20.0);
         _fileTitleMarquee = new MarqueeState(StatFileTitleContainer, StatFileTitleRow, StatFileTitleTransform, 16.0);
+        StatsScroll.ViewChanged += OnStatsScrollChanged;
+        StatsScroll.SizeChanged += OnStatsScrollSizeChanged;
+        StatsContentPanel.SizeChanged += OnStatsScrollSizeChanged;
         SetIconStyle(IconStyleMode.Outlined);
     }
 
@@ -130,6 +134,7 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
         UpdateLayoutBounds();
         StatsCard.Opacity = 1;
         Refresh();
+        UpdateCardHitTest();
         _refreshTimer.Start();
         _hideTimer.Stop();
 
@@ -143,6 +148,7 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
     {
         bool wasVisible = _isVisible;
         _isVisible = false;
+        StatsCard.IsHitTestVisible = false;
         StatsCard.Opacity = 0;
         _refreshTimer.Stop();
         _hideTimer.Stop();
@@ -301,11 +307,20 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
             : Math.Min(SingleColumnWidthDip, availableW);
 
         StatsCard.MaxHeight = availableH;
+        UpdateCardHitTest();
     }
+
+    private void UpdateCardHitTest() =>
+        StatsCard.IsHitTestVisible = _isVisible && StatsScroll.ScrollableHeight > 0.5;
+
+    private void OnStatsScrollChanged(object? sender, ScrollViewerViewChangedEventArgs e) =>
+        UpdateCardHitTest();
+
+    private void OnStatsScrollSizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateCardHitTest();
 
     private void PopulateBadges(MediaStats stats)
     {
-        StatBadgesPanel.Children.Clear();
         var pills = new List<string>(3);
 
         if (stats.WidthPx is long w && stats.HeightPx is long h && w > 0 && h > 0)
@@ -321,6 +336,13 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
 
         if (stats.FileSizeBytes is long bytes && bytes > 0)
             pills.Add(MediaStats.FormatBytes(bytes));
+
+        string signature = pills.Count == 0 ? string.Empty : string.Join('|', pills);
+        if (string.Equals(signature, _lastBadgesSignature, StringComparison.Ordinal))
+            return;
+
+        _lastBadgesSignature = signature;
+        StatBadgesPanel.Children.Clear();
 
         if (pills.Count == 0)
         {
@@ -393,7 +415,6 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
 
         string currentText = state.Text.Text ?? string.Empty;
         if (!forceRestart &&
-            state.Storyboard is not null &&
             string.Equals(state.LastText, currentText, StringComparison.Ordinal) &&
             Math.Abs(state.LastWidth - containerWidth) < 0.5)
         {
@@ -534,6 +555,9 @@ public sealed partial class StatsOverlay : UserControl, IDisposable
         _hideTimer.Stop();
         _refreshTimer.Tick -= OnRefreshTick;
         _hideTimer.Tick -= OnHideTick;
+        StatsScroll.ViewChanged -= OnStatsScrollChanged;
+        StatsScroll.SizeChanged -= OnStatsScrollSizeChanged;
+        StatsContentPanel.SizeChanged -= OnStatsScrollSizeChanged;
         DetachBounds();
         StopMarquee(_fileNameMarquee);
         StopMarquee(_fileTitleMarquee);

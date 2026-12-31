@@ -14,8 +14,8 @@ public sealed class SeekThumbnailEngine : IDisposable
 {
     private const double MinSeekDeltaSeconds = 0.2;
     private const long InFlightStaleMs = 90;
-    private const int MinPhysicalPx = 64;
-    private const int MaxPhysicalPx = 512;
+    private const int MinPhysicalPx = 36;
+    private const int MaxPhysicalPx = 640;
 
     private readonly DispatcherQueue _dispatcher;
     private readonly SwapChainPanel _panel;
@@ -27,6 +27,10 @@ public sealed class SeekThumbnailEngine : IDisposable
     private IntPtr _pendingSwapChainPtr;
 
     private string? _loadedPath;
+    private ulong _nextCommandId = 1;
+    private ulong _latestLoadCommandId;
+    private bool _loadCommandAccepted;
+    private bool _activeFileReady;
     private int _lastWidthPx;
     private int _lastHeightPx;
     private bool _fileLoaded;
@@ -37,6 +41,7 @@ public sealed class SeekThumbnailEngine : IDisposable
     private double? _pendingSeekSeconds;
     private bool _isPanelLoaded;
     private int _shuttingDownFlag;
+    private int _forceExitEventLoopFlag;
     private int _disposedFlag;
 
     public SeekThumbnailEngine(DispatcherQueue dispatcher, SwapChainPanel panel)
@@ -70,37 +75,50 @@ public sealed class SeekThumbnailEngine : IDisposable
         }
 
         bool isNewFile;
+        ulong commandId = 0;
+        double safeTarget = double.IsFinite(targetSeconds) && targetSeconds > 0 ? targetSeconds : 0.0;
         lock (_gate)
         {
             isNewFile = !string.Equals(_loadedPath, filePath, StringComparison.OrdinalIgnoreCase);
             if (isNewFile)
             {
+                commandId = _nextCommandId++;
+                _latestLoadCommandId = commandId;
+                _loadCommandAccepted = false;
+                _activeFileReady = false;
                 _loadedPath = filePath;
                 _fileLoaded = false;
                 _hasPresentedFrame = false;
                 _inFlightSeek = true;
                 _inFlightStartedTickMs = Environment.TickCount64;
-                _lastDispatchedSeekSeconds = Math.Max(0.0, targetSeconds);
+                _lastDispatchedSeekSeconds = safeTarget;
                 _pendingSeekSeconds = null;
             }
         }
 
         if (isNewFile)
         {
-            SetPanelOpacity(0.0);
-            double safeStart = double.IsFinite(targetSeconds) && targetSeconds > 0 ? targetSeconds : 0.0;
-            if (safeStart > 0.0)
-            {
-                CommandAsync(
+            SetPanelOpacity(0.0, commandId);
+            bool sent = safeTarget > 0.0
+                ? CommandAsyncWithReply(
+                    commandId,
                     "loadfile",
                     filePath,
                     "replace",
                     "-1",
-                    $"start={safeStart.ToString(CultureInfo.InvariantCulture)}");
-            }
-            else
+                    $"start={safeTarget.ToString(CultureInfo.InvariantCulture)}")
+                : CommandAsyncWithReply(commandId, "loadfile", filePath, "replace");
+
+            if (!sent)
             {
-                CommandAsync("loadfile", filePath, "replace");
+                lock (_gate)
+                {
+                    if (_latestLoadCommandId == commandId)
+                    {
+                        _loadedPath = null;
+                        _inFlightSeek = false;
+                    }
+                }
             }
         }
     }
@@ -150,8 +168,13 @@ public sealed class SeekThumbnailEngine : IDisposable
 
     public void ClearMedia()
     {
+        ulong commandId;
         lock (_gate)
         {
+            commandId = _nextCommandId++;
+            _latestLoadCommandId = commandId;
+            _loadCommandAccepted = false;
+            _activeFileReady = false;
             _loadedPath = null;
             _fileLoaded = false;
             _hasPresentedFrame = false;
@@ -160,9 +183,9 @@ public sealed class SeekThumbnailEngine : IDisposable
             _lastDispatchedSeekSeconds = -1.0;
         }
 
-        SetPanelOpacity(0.0);
+        SetPanelOpacity(0.0, commandId);
         if (GetLiveContext() != IntPtr.Zero)
-            CommandAsync("stop");
+            _ = CommandAsyncWithReply(commandId, "stop");
     }
 
     private void EnsureInitialized(int physicalWidthPx, int physicalHeightPx)
@@ -232,9 +255,10 @@ public sealed class SeekThumbnailEngine : IDisposable
                 SetOption(ctx, "linear-downscaling", "no");
                 SetOption(ctx, "sigmoid-upscaling", "no");
 
-                // Prefer native HW decode (d3d11va via auto-safe) with lean SW fallback threads/buffers.
+                // Software decode the tiny keyframe preview so a second concurrent D3D11VA context
+                // cannot contend with main playback's hardware decoder (e.g. AMD VCN 10-bit AV1 green frames).
                 // Omit vd-lavc-skipframe=nonkey: on some 10-bit AV1 encodes libdav1d discards every frame to EOF.
-                SetOption(ctx, "hwdec", "auto-safe");
+                SetOption(ctx, "hwdec", "no");
                 SetOption(ctx, "vd-lavc-threads", "2");
                 SetOption(ctx, "vd-lavc-fast", "yes");
                 SetOption(ctx, "vd-lavc-skiploopfilter", "all");
@@ -263,17 +287,36 @@ public sealed class SeekThumbnailEngine : IDisposable
 
                 _lastWidthPx = physicalWidthPx;
                 _lastHeightPx = physicalHeightPx;
+                IntPtr initialSwapChainPtr = IntPtr.Zero;
+                if (TryGetInt64(ctx, "display-swapchain", out long initialSwapChain) && initialSwapChain != 0)
+                {
+                    initialSwapChainPtr = (IntPtr)initialSwapChain;
+                    Marshal.AddRef(initialSwapChainPtr);
+                }
+
                 Volatile.Write(ref _ctxHandle, ctx);
+
+                if (initialSwapChainPtr != IntPtr.Zero)
+                    HandleSwapChainChanged(initialSwapChainPtr);
 
                 _eventThread = new Thread(EventLoop)
                 {
                     Name = "Cero-mpv-preview",
                     IsBackground = true
                 };
-                _eventThread.Start();
+                try
+                {
+                    _eventThread.Start();
+                }
+                catch
+                {
+                    if (initialSwapChainPtr != IntPtr.Zero)
+                        HandleSwapChainChanged(IntPtr.Zero);
+                    throw;
+                }
 
-                if (TryGetInt64(ctx, "display-swapchain", out long initialSwapChain) && initialSwapChain != 0)
-                    HandleSwapChainChanged((IntPtr)initialSwapChain);
+                if (initialSwapChainPtr != IntPtr.Zero)
+                    Marshal.Release(initialSwapChainPtr);
             }
             catch (Exception ex)
             {
@@ -294,13 +337,21 @@ public sealed class SeekThumbnailEngine : IDisposable
 
             try
             {
+                if (Volatile.Read(ref _forceExitEventLoopFlag) != 0)
+                    break;
+
                 IntPtr evPtr = MpvNative.mpv_wait_event(ctx, -1);
+                if (Volatile.Read(ref _forceExitEventLoopFlag) != 0)
+                    break;
+
                 if (evPtr == IntPtr.Zero)
                     continue;
 
                 MpvEvent ev = *(MpvEvent*)evPtr;
                 if (ev.EventId == MpvEventId.Shutdown)
+                {
                     break;
+                }
 
                 if (Volatile.Read(ref _shuttingDownFlag) != 0)
                     continue;
@@ -318,6 +369,33 @@ public sealed class SeekThumbnailEngine : IDisposable
     {
         switch (ev.EventId)
         {
+            case MpvEventId.CommandReply:
+                lock (_gate)
+                {
+                    if (ev.ReplyUserdata != 0 && ev.ReplyUserdata == _latestLoadCommandId && ev.Error >= 0 && !string.IsNullOrEmpty(_loadedPath))
+                        _loadCommandAccepted = true;
+                }
+                break;
+
+            case MpvEventId.StartFile:
+                lock (_gate)
+                {
+                    if (_loadCommandAccepted && !string.IsNullOrEmpty(_loadedPath))
+                        _activeFileReady = true;
+                }
+                break;
+
+            case MpvEventId.QueueOverflow:
+                lock (_gate)
+                {
+                    if (!string.IsNullOrEmpty(_loadedPath))
+                    {
+                        _loadCommandAccepted = true;
+                        _activeFileReady = true;
+                    }
+                }
+                break;
+
             case MpvEventId.FileLoaded:
                 OnFileLoaded();
                 break;
@@ -328,8 +406,13 @@ public sealed class SeekThumbnailEngine : IDisposable
 
             case MpvEventId.PropertyChange when ev.ReplyUserdata == 1 && ev.Data != IntPtr.Zero:
                 MpvEventProperty prop = *(MpvEventProperty*)ev.Data;
-                if (prop.Data != IntPtr.Zero && prop.Format == MpvFormat.Int64)
-                    HandleSwapChainChanged((IntPtr)(*(long*)prop.Data));
+                if (prop.Format is MpvFormat.Int64 or MpvFormat.None)
+                {
+                    IntPtr ptr = prop.Format == MpvFormat.Int64 && prop.Data != IntPtr.Zero
+                        ? (IntPtr)(*(long*)prop.Data)
+                        : IntPtr.Zero;
+                    HandleSwapChainChanged(ptr);
+                }
                 break;
 
             case MpvEventId.LogMessage when ev.Data != IntPtr.Zero:
@@ -343,6 +426,9 @@ public sealed class SeekThumbnailEngine : IDisposable
         double? pending;
         lock (_gate)
         {
+            if (string.IsNullOrEmpty(_loadedPath) || !_loadCommandAccepted || !_activeFileReady)
+                return;
+
             _fileLoaded = true;
             pending = _pendingSeekSeconds;
             _pendingSeekSeconds = null;
@@ -365,12 +451,13 @@ public sealed class SeekThumbnailEngine : IDisposable
     private void OnPlaybackRestart()
     {
         bool revealFrame = false;
+        ulong revealLoadId = 0;
         double? nextSeek;
         long elapsedMs;
 
         lock (_gate)
         {
-            if (string.IsNullOrEmpty(_loadedPath))
+            if (string.IsNullOrEmpty(_loadedPath) || !_fileLoaded || !_loadCommandAccepted || !_activeFileReady)
                 return;
 
             elapsedMs = Environment.TickCount64 - _inFlightStartedTickMs;
@@ -378,6 +465,7 @@ public sealed class SeekThumbnailEngine : IDisposable
             {
                 _hasPresentedFrame = true;
                 revealFrame = true;
+                revealLoadId = _latestLoadCommandId;
             }
 
             nextSeek = _pendingSeekSeconds;
@@ -402,7 +490,7 @@ public sealed class SeekThumbnailEngine : IDisposable
         _ = elapsedMs;
 #endif
         if (revealFrame)
-            SetPanelOpacity(1.0);
+            SetPanelOpacity(1.0, revealLoadId);
 
         if (nextSeek is double target)
             CommandAsync("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+keyframes");
@@ -537,20 +625,26 @@ public sealed class SeekThumbnailEngine : IDisposable
             AppLog.Debug(LogLayer.Native, nameof(SeekThumbnailEngine), $"Preview SwapChainBinder.ApplyScale returned 0x{hr:X8}");
     }
 
-    private void SetPanelOpacity(double opacity)
+    private void SetPanelOpacity(double opacity, ulong loadId)
     {
         if (_dispatcher.HasThreadAccess)
         {
-            if (Volatile.Read(ref _disposedFlag) == 0)
+            if (Volatile.Read(ref _disposedFlag) == 0 && IsLoadCurrent(loadId))
                 _panel.Opacity = opacity;
             return;
         }
 
         _dispatcher.TryEnqueue(() =>
         {
-            if (Volatile.Read(ref _disposedFlag) == 0)
+            if (Volatile.Read(ref _disposedFlag) == 0 && IsLoadCurrent(loadId))
                 _panel.Opacity = opacity;
         });
+    }
+
+    private bool IsLoadCurrent(ulong loadId)
+    {
+        lock (_gate)
+            return loadId == _latestLoadCommandId;
     }
 
     private static void HandleLogMessage(MpvEventLogMessage message)
@@ -624,7 +718,10 @@ public sealed class SeekThumbnailEngine : IDisposable
             return;
 
         if (!TrySendQuit(ctx))
+        {
+            Volatile.Write(ref _forceExitEventLoopFlag, 1);
             MpvNative.mpv_wakeup(ctx);
+        }
 
         bool stopped = eventThread is null || eventThread.Join(1500);
         Volatile.Write(ref _ctxHandle, IntPtr.Zero);
@@ -648,11 +745,14 @@ public sealed class SeekThumbnailEngine : IDisposable
             Marshal.Release(previous);
     }
 
-    private unsafe void CommandAsync(params string[] args)
+    private unsafe bool CommandAsync(params string[] args) =>
+        CommandAsyncWithReply(0, args);
+
+    private unsafe bool CommandAsyncWithReply(ulong replyUserdata, params string[] args)
     {
         IntPtr ctx = GetLiveContext();
         if (ctx == IntPtr.Zero || args.Length == 0)
-            return;
+            return false;
 
         IntPtr* nativeArgs = stackalloc IntPtr[args.Length + 1];
         for (int i = 0; i <= args.Length; i++)
@@ -663,7 +763,7 @@ public sealed class SeekThumbnailEngine : IDisposable
             for (int i = 0; i < args.Length; i++)
                 nativeArgs[i] = MpvUtf8.Alloc(args[i]);
 
-            _ = MpvNative.mpv_command_async(ctx, 0, nativeArgs);
+            return MpvNative.mpv_command_async(ctx, replyUserdata, nativeArgs) >= 0;
         }
         finally
         {

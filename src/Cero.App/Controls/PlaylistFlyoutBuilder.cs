@@ -94,9 +94,14 @@ public static class PlaylistFlyoutBuilder
             var textHost = new Grid
             {
                 Width = RowWidthDip,
-                Height = RowHeightDip,
+                MinHeight = RowHeightDip,
                 VerticalAlignment = VerticalAlignment.Center,
-                Clip = new RectangleGeometry { Rect = new Rect(0, 0, RowWidthDip, RowHeightDip) }
+                Clip = new RectangleGeometry { Rect = new Rect(0, 0, RowWidthDip, RowHeightDip * 2) }
+            };
+            textHost.SizeChanged += (_, e) =>
+            {
+                if (textHost.Clip is RectangleGeometry clip)
+                    clip.Rect = new Rect(0, 0, Math.Max(0, e.NewSize.Width), Math.Max(0, e.NewSize.Height));
             };
             textHost.Children.Add(textTrack);
 
@@ -222,8 +227,10 @@ public static class PlaylistFlyoutBuilder
             };
             item.PointerExited += (_, _) =>
             {
-                rowBorder.Background = item.FocusState == FocusState.Unfocused ? transparentBg : hoverBg;
-                StopRowMarquee();
+                bool stillFocused = item.FocusState != FocusState.Unfocused;
+                rowBorder.Background = stillFocused ? hoverBg : transparentBg;
+                if (!stillFocused)
+                    StopRowMarquee();
             };
             item.PointerPressed += (_, _) => rowBorder.Background = pressedBg;
             item.PointerReleased += (_, _) => rowBorder.Background = hoverBg;
@@ -266,7 +273,11 @@ public static class PlaylistFlyoutBuilder
             {
                 listView.DispatcherQueue.TryEnqueue(
                     Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                    () => CenterItem(listView, target));
+                    () =>
+                    {
+                        if (listView.IsLoaded)
+                            CenterItem(listView, target);
+                    });
                 return;
             }
 
@@ -282,6 +293,9 @@ public static class PlaylistFlyoutBuilder
     {
         try
         {
+            if (!listView.Items.Contains(target))
+                return;
+
             listView.UpdateLayout();
             scrollViewer ??= FindDescendant<ScrollViewer>(listView);
             if (scrollViewer is not null && scrollViewer.ViewportHeight > 0 && scrollViewer.ScrollableHeight > 0)

@@ -46,5 +46,20 @@ public sealed class PersistenceHelpersTests : IDisposable
         Assert.Equal(Path.Combine(AppPaths.LogsDirectory, "app.log"), AppPaths.LogFile);
         Assert.Equal(Path.Combine(AppPaths.LogsDirectory, "app.prev.log"), AppPaths.PreviousLogFile);
     }
+
+    [Fact]
+    public void PreferencesStore_DisposeFlushesPendingWriteWithoutThrowing()
+    {
+        string settingsPath = Path.Combine(_tempDir, "settings.json");
+        string backupPath = Path.Combine(_tempDir, "settings.bak.json");
+
+        using (var store = new PreferencesStore(settingsPath, backupPath, TimeSpan.FromSeconds(30)))
+        {
+            store.Update(p => p with { SeekStepSeconds = 15 });
+        }
+
+        using var reloaded = new PreferencesStore(settingsPath, backupPath);
+        Assert.Equal(15, reloaded.Current.SeekStepSeconds);
+    }
 }
 

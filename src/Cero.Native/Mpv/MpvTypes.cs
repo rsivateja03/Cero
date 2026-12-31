@@ -77,10 +77,19 @@ public struct MpvEvent
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct MpvEventStartFile
+{
+    public long PlaylistEntryId;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 public struct MpvEventEndFile
 {
     public MpvEndFileReason Reason;
     public int Error;
+    public long PlaylistEntryId;
+    public long PlaylistInsertId;
+    public int PlaylistInsertNumEntries;
 }
 
 [StructLayout(LayoutKind.Sequential)]

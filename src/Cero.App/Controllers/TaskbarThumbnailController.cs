@@ -23,6 +23,7 @@ public sealed class TaskbarThumbnailController : IDisposable
     private IntPtr _playIcon;
     private IntPtr _pauseIcon;
     private IntPtr _nextIcon;
+    private int _lastIconSizePx;
     private bool _buttonsAdded;
     private bool _disposed;
 
@@ -47,10 +48,10 @@ public sealed class TaskbarThumbnailController : IDisposable
         if (_disposed)
             return;
 
-        TryInitializeAndAddButtons();
+        TryInitializeAndAddButtons(isTaskbarRecreated: true);
     }
 
-    private void TryInitializeAndAddButtons()
+    private void TryInitializeAndAddButtons(bool isTaskbarRecreated = false)
     {
         IntPtr hwnd = _chrome.Hwnd;
         if (hwnd == IntPtr.Zero)
@@ -64,19 +65,36 @@ public sealed class TaskbarThumbnailController : IDisposable
 
         EnsureIcons();
 
-        if (!_buttonsAdded)
+        ThumbButton[] buttons = BuildButtons();
+        int hr = TaskbarNative.AddButtons(_taskbarPtr, hwnd, buttons);
+        if (hr >= 0)
         {
-            ThumbButton[] buttons = BuildButtons();
-            int hr = TaskbarNative.AddButtons(_taskbarPtr, hwnd, buttons);
-            if (hr >= 0)
-                _buttonsAdded = true;
-            else
-                AppLog.Warn(LogLayer.Native, nameof(TaskbarThumbnailController), $"ThumbBarAddButtons failed (HRESULT 0x{hr:X8})");
+            _buttonsAdded = true;
+            return;
         }
-        else
+
+        // On Explorer restart, recreate ITaskbarList3 and retry AddButtons before assuming a duplicate message.
+        if (isTaskbarRecreated && TaskbarNative.TryCreate(out IntPtr freshPtr))
+        {
+            Marshal.Release(_taskbarPtr);
+            _taskbarPtr = freshPtr;
+            int retryHr = TaskbarNative.AddButtons(_taskbarPtr, hwnd, buttons);
+            if (retryHr >= 0)
+            {
+                _buttonsAdded = true;
+                return;
+            }
+            hr = retryHr;
+        }
+
+        // Duplicate TaskbarButtonCreated on the same Explorer instance: buttons already exist; keep updating them.
+        if (_buttonsAdded)
         {
             UpdateButtons();
+            return;
         }
+
+        AppLog.Warn(LogLayer.Native, nameof(TaskbarThumbnailController), $"ThumbBarAddButtons failed (HRESULT 0x{hr:X8})");
     }
 
     private void UpdateButtons()
@@ -88,6 +106,7 @@ public sealed class TaskbarThumbnailController : IDisposable
         if (hwnd == IntPtr.Zero)
             return;
 
+        EnsureIcons();
         ThumbButton[] buttons = BuildButtons();
         _ = TaskbarNative.UpdateButtons(_taskbarPtr, hwnd, buttons);
     }
@@ -152,16 +171,26 @@ public sealed class TaskbarThumbnailController : IDisposable
 
     private void EnsureIcons()
     {
-        if (_playIcon != IntPtr.Zero)
+        int size = Math.Clamp((int)Math.Round(16.0 * _chrome.GetDpiScale()), 16, 48);
+        if (size == _lastIconSizePx)
             return;
 
-        int size = Math.Clamp((int)Math.Round(16.0 * _chrome.GetDpiScale()), 16, 48);
+        DestroyIcons();
+        _lastIconSizePx = size;
         string iconDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Taskbar");
 
         _prevIcon = LoadTaskbarIcon(Path.Combine(iconDir, "prev.ico"), size);
         _playIcon = LoadTaskbarIcon(Path.Combine(iconDir, "play.ico"), size);
         _pauseIcon = LoadTaskbarIcon(Path.Combine(iconDir, "pause.ico"), size);
         _nextIcon = LoadTaskbarIcon(Path.Combine(iconDir, "next.ico"), size);
+    }
+
+    private void DestroyIcons()
+    {
+        if (_prevIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_prevIcon); _prevIcon = IntPtr.Zero; }
+        if (_playIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_playIcon); _playIcon = IntPtr.Zero; }
+        if (_pauseIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_pauseIcon); _pauseIcon = IntPtr.Zero; }
+        if (_nextIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_nextIcon); _nextIcon = IntPtr.Zero; }
     }
 
     private static IntPtr LoadTaskbarIcon(string path, int sizePx)
@@ -182,10 +211,7 @@ public sealed class TaskbarThumbnailController : IDisposable
         _chrome.TaskbarButtonClicked -= OnTaskbarButtonClicked;
         _session.StateChanged -= UpdateButtons;
 
-        if (_prevIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_prevIcon); _prevIcon = IntPtr.Zero; }
-        if (_playIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_playIcon); _playIcon = IntPtr.Zero; }
-        if (_pauseIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_pauseIcon); _pauseIcon = IntPtr.Zero; }
-        if (_nextIcon != IntPtr.Zero) { GdiNative.DestroyIcon(_nextIcon); _nextIcon = IntPtr.Zero; }
+        DestroyIcons();
 
         if (_taskbarPtr != IntPtr.Zero)
         {

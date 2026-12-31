@@ -63,6 +63,9 @@ public sealed class TimelineController : IDisposable
     private double _cachedCardWidth;
     private double _cachedCardHeight;
     private Point _cachedSliderOrigin;
+    private double _lastSliderOriginRootW;
+    private double _lastSliderOriginRootH;
+    private double _lastSliderOriginSliderW;
     private bool _hasCachedSliderOrigin;
     private string? _lastThumbPath;
     private int _lastThumbPhysW;
@@ -283,7 +286,7 @@ public sealed class TimelineController : IDisposable
     {
         _dispatcher.TryEnqueue(() =>
         {
-            if (_disposed)
+            if (_disposed || !_session.HasMedia)
                 return;
 
             _session.PositionSeconds = positionSeconds;
@@ -319,7 +322,7 @@ public sealed class TimelineController : IDisposable
     {
         _dispatcher.TryEnqueue(() =>
         {
-            if (_disposed || !double.IsFinite(durationSeconds) || durationSeconds <= 0)
+            if (_disposed || !_session.HasMedia || !double.IsFinite(durationSeconds) || durationSeconds <= 0)
                 return;
 
             _session.DurationSeconds = durationSeconds;
@@ -511,8 +514,8 @@ public sealed class TimelineController : IDisposable
             double scale = _previewSwapChainPanel.XamlRoot?.RasterizationScale
                 ?? _rootContainer.XamlRoot?.RasterizationScale
                 ?? 1.0;
-            int physW = Math.Max(64, (int)Math.Ceiling(thumbW * scale));
-            int physH = Math.Max(64, (int)Math.Ceiling(thumbH * scale));
+            int physW = Math.Max(36, (int)Math.Ceiling(thumbW * scale));
+            int physH = Math.Max(36, (int)Math.Ceiling(thumbH * scale));
             if (_thumbnailEngine is null ||
                 !string.Equals(_lastThumbPath, currentPath, StringComparison.OrdinalIgnoreCase) ||
                 _lastThumbPhysW != physW ||
@@ -531,9 +534,15 @@ public sealed class TimelineController : IDisposable
         if (_slider.ActualWidth <= 0 || _rootContainer.ActualWidth <= 0)
             return;
 
-        if (!_hasCachedSliderOrigin)
+        if (!_hasCachedSliderOrigin ||
+            Math.Abs(_rootContainer.ActualWidth - _lastSliderOriginRootW) > 0.5 ||
+            Math.Abs(_rootContainer.ActualHeight - _lastSliderOriginRootH) > 0.5 ||
+            Math.Abs(_slider.ActualWidth - _lastSliderOriginSliderW) > 0.5)
         {
             _cachedSliderOrigin = _slider.TransformToVisual(_rootContainer).TransformPoint(new Point(0, 0));
+            _lastSliderOriginRootW = _rootContainer.ActualWidth;
+            _lastSliderOriginRootH = _rootContainer.ActualHeight;
+            _lastSliderOriginSliderW = _slider.ActualWidth;
             _hasCachedSliderOrigin = true;
         }
 
@@ -558,9 +567,10 @@ public sealed class TimelineController : IDisposable
             w = h * ratio;
         }
 
+        // Preserve native aspect ratio on portrait/ultrawide videos (only guard against degenerate tiny values).
         return (
-            Math.Clamp(Math.Round(w), 96.0, PreviewMaxWidthDip),
-            Math.Clamp(Math.Round(h), 54.0, PreviewMaxHeightDip));
+            Math.Clamp(Math.Round(w), 36.0, PreviewMaxWidthDip),
+            Math.Clamp(Math.Round(h), 36.0, PreviewMaxHeightDip));
     }
 
     private void StartPreviewIntentIfIdle()
@@ -590,6 +600,9 @@ public sealed class TimelineController : IDisposable
     private void OnPreviewIntentTick(DispatcherQueueTimer sender, object e)
     {
         sender.Stop();
+        if (!_previewIntentPending)
+            return;
+
         _previewIntentPending = false;
         if (_disposed || !_session.HasMedia || string.IsNullOrWhiteSpace(_session.CurrentPath))
             return;

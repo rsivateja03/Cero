@@ -22,14 +22,35 @@ public sealed class MpvEngine : IMediaEngine
     private const ulong TagVideoDisplayHeight = 10;
     private const ulong TagSid = 11;
     private const ulong TagAid = 12;
+    private const ulong TagSpeed = 13;
+    private const ulong TagSubDelay = 14;
+    private const ulong TagAudioDelay = 15;
 
     private const double TimePosThrottleSeconds = 0.05;
 
     private readonly Lock _initGate = new();
+    private readonly Lock _loadGate = new();
+    private readonly Lock _pendingPropsGate = new();
     private IntPtr _ctxHandle;
     private Thread? _eventThread;
     private int _disposedFlag;
     private int _shuttingDownFlag;
+    private int _forceExitEventLoopFlag;
+    private const long PendingPropertyGraceMs = 500;
+    private ulong _nextCommandId = 1;
+    private ulong _latestLoadCommandId;
+    private bool _loadCommandAccepted;
+    private bool _activeFileReady;
+    private long _activeEntryId;
+    private bool _stopped = true;
+    private string? _lastAudioTrackId;
+    private double? _pendingSpeed;
+    private long _pendingSpeedSetTickMs;
+    private double? _pendingSubDelay;
+    private long _pendingSubDelaySetTickMs;
+    private double? _pendingAudioDelay;
+    private long _pendingAudioDelaySetTickMs;
+    private VideoOutputMode _activeVideoOutput = VideoOutputMode.GpuNext;
     private double _lastEventTimePos = -1.0;
 
     private volatile IReadOnlyList<TrackItem> _audioTracks = [];
@@ -42,6 +63,7 @@ public sealed class MpvEngine : IMediaEngine
     private double _lastAudioBitrateBps;
 
     public bool IsInitialized => Volatile.Read(ref _ctxHandle) != IntPtr.Zero && Volatile.Read(ref _disposedFlag) == 0;
+    public VideoOutputMode ActiveVideoOutput => _activeVideoOutput;
 
     public IReadOnlyList<TrackItem> AudioTracks => _audioTracks;
     public IReadOnlyList<TrackItem> SubtitleTracks => _subtitleTracks;
@@ -54,6 +76,9 @@ public sealed class MpvEngine : IMediaEngine
     public event Action<bool>? PauseChanged;
     public event Action<double>? VolumeChanged;
     public event Action<bool>? MuteChanged;
+    public event Action<double>? SpeedChanged;
+    public event Action<double>? SubDelayChanged;
+    public event Action<double>? AudioDelayChanged;
     public event Action? TracksChanged;
     public event Action<long, IReadOnlyList<ChapterItem>>? ChaptersChanged;
     public event Action<int, int>? VideoSizeChanged;
@@ -97,6 +122,7 @@ public sealed class MpvEngine : IMediaEngine
                     SetOption(ctx, "profile", videoProfile.ToMpvValue());
 
                 SetOption(ctx, "vo", videoOutput.ToMpvValue());
+                _activeVideoOutput = videoOutput;
                 SetOption(ctx, "gpu-context", "d3d11");
                 SetOption(ctx, "d3d11-output-mode", "composition");
                 SetOption(ctx, "d3d11-composition-size", $"{safeW}x{safeH}");
@@ -155,20 +181,44 @@ public sealed class MpvEngine : IMediaEngine
                 Observe(ctx, "video-params/dh", TagVideoDisplayHeight, MpvFormat.Int64);
                 Observe(ctx, "sid", TagSid, MpvFormat.String);
                 Observe(ctx, "aid", TagAid, MpvFormat.String);
+                Observe(ctx, "speed", TagSpeed, MpvFormat.Double);
+                Observe(ctx, "sub-delay", TagSubDelay, MpvFormat.Double);
+                Observe(ctx, "audio-delay", TagAudioDelay, MpvFormat.Double);
 
                 if (TryGetInt64(ctx, "display-swapchain", out long initialSwapChain) && initialSwapChain != 0)
+                {
                     initialSwapChainPtr = (IntPtr)initialSwapChain;
+                    System.Runtime.InteropServices.Marshal.AddRef(initialSwapChainPtr);
+                }
 
                 Volatile.Write(ref _ctxHandle, ctx);
+
+                if (initialSwapChainPtr != IntPtr.Zero)
+                    SwapChainChanged?.Invoke(initialSwapChainPtr);
+
                 _eventThread = new Thread(EventLoop)
                 {
                     Name = "Cero-mpv-events",
                     IsBackground = true
                 };
-                _eventThread.Start();
+                try
+                {
+                    _eventThread.Start();
+                }
+                catch
+                {
+                    if (initialSwapChainPtr != IntPtr.Zero)
+                        SwapChainChanged?.Invoke(IntPtr.Zero);
+                    throw;
+                }
             }
             catch
             {
+                if (initialSwapChainPtr != IntPtr.Zero)
+                {
+                    System.Runtime.InteropServices.Marshal.Release(initialSwapChainPtr);
+                    initialSwapChainPtr = IntPtr.Zero;
+                }
                 Volatile.Write(ref _ctxHandle, IntPtr.Zero);
                 MpvNative.mpv_terminate_destroy(ctx);
                 throw;
@@ -176,35 +226,74 @@ public sealed class MpvEngine : IMediaEngine
         }
 
         if (initialSwapChainPtr != IntPtr.Zero)
-            SwapChainChanged?.Invoke(initialSwapChainPtr);
+            System.Runtime.InteropServices.Marshal.Release(initialSwapChainPtr);
     }
 
     public void LoadFile(string path, double? startSeconds = null)
+    {
+        ulong commandId;
+        lock (_loadGate)
+        {
+            commandId = _nextCommandId++;
+            _latestLoadCommandId = commandId;
+            _loadCommandAccepted = false;
+            _activeFileReady = false;
+            _activeEntryId = 0;
+            _stopped = false;
+        }
+        ResetPerFileState();
+
+        bool sent = startSeconds is double start && double.IsFinite(start) && start > 0
+            ? CommandAsyncWithReply(
+                commandId,
+                "loadfile",
+                path,
+                "replace",
+                "-1",
+                $"start={start.ToString(CultureInfo.InvariantCulture)}")
+            : CommandAsyncWithReply(commandId, "loadfile", path, "replace");
+
+        if (!sent)
+        {
+            lock (_loadGate)
+            {
+                if (_latestLoadCommandId == commandId)
+                    _stopped = true;
+            }
+            FileFailed?.Invoke("The file could not be opened.");
+        }
+    }
+
+    public void Stop()
+    {
+        ulong commandId;
+        lock (_loadGate)
+        {
+            commandId = _nextCommandId++;
+            _latestLoadCommandId = commandId;
+            _loadCommandAccepted = false;
+            _activeFileReady = false;
+            _activeEntryId = 0;
+            _stopped = true;
+        }
+        ResetPerFileState();
+        _ = CommandAsyncWithReply(commandId, "stop");
+        TracksChanged?.Invoke();
+        ChaptersChanged?.Invoke(-1, []);
+    }
+
+    private void ResetPerFileState()
     {
         Volatile.Write(ref _lastEventTimePos, -1.0);
         Volatile.Write(ref _lastVideoDisplayWidth, 0);
         Volatile.Write(ref _lastVideoDisplayHeight, 0);
         Volatile.Write(ref _lastVideoBitrateBps, 0);
         Volatile.Write(ref _lastAudioBitrateBps, 0);
-        if (startSeconds is double start && double.IsFinite(start) && start > 0)
-        {
-            CommandAsync(
-                "loadfile",
-                path,
-                "replace",
-                "-1",
-                $"start={start.ToString(CultureInfo.InvariantCulture)}");
-            return;
-        }
-
-        CommandAsync("loadfile", path, "replace");
-    }
-
-    public void Stop()
-    {
-        Volatile.Write(ref _lastVideoBitrateBps, 0);
-        Volatile.Write(ref _lastAudioBitrateBps, 0);
-        CommandAsync("stop");
+        Volatile.Write(ref _lastAudioTrackId, null);
+        _audioTracks = [];
+        _subtitleTracks = [];
+        _chapters = [];
+        Interlocked.Exchange(ref _currentChapterIndex, -1);
     }
 
     public void SetPaused(bool paused) => SetPropertyFlag("pause", paused);
@@ -241,25 +330,53 @@ public sealed class MpvEngine : IMediaEngine
 
     public void SetSpeed(double speed)
     {
-        if (double.IsFinite(speed))
-            SetPropertyDouble("speed", Math.Clamp(speed, 0.25, 4.0));
+        if (!double.IsFinite(speed) || !IsInitialized)
+            return;
+
+        double clamped = Math.Clamp(speed, 0.25, 4.0);
+        lock (_pendingPropsGate)
+        {
+            _pendingSpeed = clamped;
+            _pendingSpeedSetTickMs = Environment.TickCount64;
+        }
+        SetPropertyDouble("speed", clamped);
     }
 
     public void SetSubDelay(double seconds)
     {
-        if (double.IsFinite(seconds))
-            SetPropertyDouble("sub-delay", seconds);
+        if (!double.IsFinite(seconds) || !IsInitialized)
+            return;
+
+        lock (_pendingPropsGate)
+        {
+            _pendingSubDelay = seconds;
+            _pendingSubDelaySetTickMs = Environment.TickCount64;
+        }
+        SetPropertyDouble("sub-delay", seconds);
     }
 
     public void SetAudioDelay(double seconds)
     {
-        if (double.IsFinite(seconds))
-            SetPropertyDouble("audio-delay", seconds);
+        if (!double.IsFinite(seconds) || !IsInitialized)
+            return;
+
+        lock (_pendingPropsGate)
+        {
+            _pendingAudioDelay = seconds;
+            _pendingAudioDelaySetTickMs = Environment.TickCount64;
+        }
+        SetPropertyDouble("audio-delay", seconds);
     }
 
     public void SetSubTrack(string trackId) => SetProperty("sid", trackId);
 
-    public void SetAudioTrack(string trackId) => SetProperty("aid", trackId);
+    public void SetAudioTrack(string trackId)
+    {
+        string? previous = Interlocked.Exchange(ref _lastAudioTrackId, trackId);
+        if (!string.Equals(previous, trackId, StringComparison.OrdinalIgnoreCase))
+            Volatile.Write(ref _lastAudioBitrateBps, 0);
+        SetProperty("aid", trackId);
+    }
 
     public void SetChapter(long chapterIndex) => SetPropertyInt64("chapter", chapterIndex);
 
@@ -289,6 +406,13 @@ public sealed class MpvEngine : IMediaEngine
         if (!IsInitialized || args.Length == 0)
             return;
 
+        lock (_pendingPropsGate)
+        {
+            bool touchesAll = args.Any(a => a.Contains("speed", StringComparison.OrdinalIgnoreCase));
+            if (touchesAll) _pendingSpeed = null;
+            if (args.Any(a => a.Contains("sub-delay", StringComparison.OrdinalIgnoreCase))) _pendingSubDelay = null;
+            if (args.Any(a => a.Contains("audio-delay", StringComparison.OrdinalIgnoreCase))) _pendingAudioDelay = null;
+        }
         CommandAsync(args);
     }
 
@@ -498,7 +622,10 @@ public sealed class MpvEngine : IMediaEngine
 
         // Ask libmpv to quit cleanly so vo/gpu-next/d3d11 and decoders tear down before mpv_terminate_destroy.
         if (!TrySendQuit(ctx))
+        {
+            Volatile.Write(ref _forceExitEventLoopFlag, 1);
             MpvNative.mpv_wakeup(ctx);
+        }
 
         bool stopped = eventThread is null || eventThread.Join(2000);
         Volatile.Write(ref _ctxHandle, IntPtr.Zero);
@@ -539,13 +666,21 @@ public sealed class MpvEngine : IMediaEngine
 
             try
             {
+                if (Volatile.Read(ref _forceExitEventLoopFlag) != 0)
+                    break;
+
                 IntPtr evPtr = MpvNative.mpv_wait_event(ctx, -1);
+                if (Volatile.Read(ref _forceExitEventLoopFlag) != 0)
+                    break;
+
                 if (evPtr == IntPtr.Zero)
                     continue;
 
                 MpvEvent ev = *(MpvEvent*)evPtr;
                 if (ev.EventId == MpvEventId.Shutdown)
+                {
                     break;
+                }
 
                 if (Volatile.Read(ref _shuttingDownFlag) != 0)
                     continue;
@@ -564,23 +699,55 @@ public sealed class MpvEngine : IMediaEngine
     {
         switch (ev.EventId)
         {
+            case MpvEventId.CommandReply:
+                HandleLoadCommandReply(ev.ReplyUserdata, ev.Error);
+                break;
+
+            case MpvEventId.StartFile:
+                lock (_loadGate)
+                {
+                    if (_stopped || !_loadCommandAccepted)
+                        break;
+                    _activeEntryId = ev.Data != IntPtr.Zero ? (*(MpvEventStartFile*)ev.Data).PlaylistEntryId : 0;
+                    _activeFileReady = true;
+                }
+                break;
+
             case MpvEventId.FileLoaded:
+                if (IsStaleFileEvent())
+                    break;
                 RefreshTrackSnapshots(ctx);
                 RefreshChapterSnapshot(ctx);
                 RefreshVideoDisplaySize(ctx);
-                FileLoaded?.Invoke();
+                if (!IsStaleFileEvent())
+                    FileLoaded?.Invoke();
                 break;
 
             case MpvEventId.VideoReconfig:
+                if (IsStaleFileEvent())
+                    break;
                 RefreshVideoDisplaySize(ctx);
                 break;
 
             case MpvEventId.PlaybackRestart:
+                if (IsStaleFileEvent())
+                    break;
                 PlaybackRestarted?.Invoke();
                 break;
 
             case MpvEventId.EndFile when ev.Data != IntPtr.Zero:
                 MpvEventEndFile endFile = *(MpvEventEndFile*)ev.Data;
+                bool acceptEnd;
+                lock (_loadGate)
+                {
+                    acceptEnd = !_stopped &&
+                                _loadCommandAccepted &&
+                                _activeFileReady &&
+                                (_activeEntryId == 0 || endFile.PlaylistEntryId == 0 || endFile.PlaylistEntryId == _activeEntryId);
+                }
+                if (!acceptEnd)
+                    break;
+
                 if (endFile.Reason == MpvEndFileReason.Eof)
                 {
                     FileEnded?.Invoke();
@@ -603,18 +770,54 @@ public sealed class MpvEngine : IMediaEngine
                 AppLog.Warn(nameof(MpvEngine), $"mpv_set_property_async failed asynchronously: {FormatError(ev.Error)}");
                 break;
 
-            case MpvEventId.CommandReply when ev.Error < 0:
-                AppLog.Warn(nameof(MpvEngine), $"mpv_command_async failed asynchronously: {FormatError(ev.Error)}");
-                break;
-
             case MpvEventId.QueueOverflow:
-                AppLog.Warn(nameof(MpvEngine), "mpv event queue overflowed; some events were dropped.");
+                AppLog.Warn(nameof(MpvEngine), "mpv event queue overflowed; resetting active-file event gate.");
+                lock (_loadGate)
+                {
+                    if (!_stopped)
+                    {
+                        _loadCommandAccepted = true;
+                        _activeFileReady = true;
+                        _activeEntryId = 0;
+                    }
+                }
                 break;
 
             case MpvEventId.PropertyChange when ev.Data != IntPtr.Zero:
                 HandlePropertyChange(ctx, ev.ReplyUserdata, *(MpvEventProperty*)ev.Data);
                 break;
         }
+    }
+
+    private void HandleLoadCommandReply(ulong replyId, int error)
+    {
+        bool matchedLoad = false;
+        bool emitFailed = false;
+        lock (_loadGate)
+        {
+            if (replyId != 0 && replyId == _latestLoadCommandId)
+            {
+                matchedLoad = true;
+                if (error >= 0 && !_stopped)
+                {
+                    _loadCommandAccepted = true;
+                }
+                else if (error < 0 && !_stopped)
+                {
+                    _loadCommandAccepted = false;
+                    _activeFileReady = false;
+                    _activeEntryId = 0;
+                    _stopped = true;
+                    emitFailed = true;
+                }
+            }
+        }
+
+        if (!matchedLoad && error < 0)
+            AppLog.Warn(nameof(MpvEngine), $"mpv_command_async failed asynchronously: {FormatError(error)}");
+
+        if (emitFailed)
+            FileFailed?.Invoke($"The file could not be opened ({FormatError(error)}).");
     }
 
     private static void HandleLogMessage(MpvEventLogMessage message)
@@ -650,19 +853,47 @@ public sealed class MpvEngine : IMediaEngine
             AppLog.Warn(LogLayer.Mpv, prefix, text);
     }
 
+    private bool IsStaleFileEvent()
+    {
+        lock (_loadGate)
+            return _stopped || !_loadCommandAccepted || !_activeFileReady;
+    }
+
+    private bool AcceptPendingEcho(ref double? pending, ref long setTickMs, double value)
+    {
+        lock (_pendingPropsGate)
+        {
+            if (pending is not double expected)
+                return true;
+
+            if (Math.Abs(value - expected) < 0.001 || (Environment.TickCount64 - setTickMs) >= PendingPropertyGraceMs)
+            {
+                pending = null;
+                return true;
+            }
+
+            return false;
+        }
+    }
+
     private unsafe void HandlePropertyChange(IntPtr ctx, ulong tag, MpvEventProperty prop)
     {
+        if (tag == TagSwapChain)
+        {
+            IntPtr swapChainPtr = prop.Format == MpvFormat.Int64 && prop.Data != IntPtr.Zero
+                ? (IntPtr)(*(long*)prop.Data)
+                : IntPtr.Zero;
+            if (prop.Format is MpvFormat.Int64 or MpvFormat.None)
+                SwapChainChanged?.Invoke(swapChainPtr);
+            return;
+        }
+
         if (prop.Data == IntPtr.Zero && tag is not (TagChapter or TagSid or TagAid))
             return;
 
         switch (tag)
         {
-            case TagSwapChain when prop.Format == MpvFormat.Int64:
-                IntPtr swapChainPtr = (IntPtr)(*(long*)prop.Data);
-                SwapChainChanged?.Invoke(swapChainPtr);
-                break;
-
-            case TagTimePos when prop.Format == MpvFormat.Double:
+            case TagTimePos when prop.Format == MpvFormat.Double && !IsStaleFileEvent():
                 double pos = *(double*)prop.Data;
                 if (double.IsFinite(pos) && Math.Abs(pos - Volatile.Read(ref _lastEventTimePos)) >= TimePosThrottleSeconds)
                 {
@@ -671,7 +902,7 @@ public sealed class MpvEngine : IMediaEngine
                 }
                 break;
 
-            case TagDuration when prop.Format == MpvFormat.Double:
+            case TagDuration when prop.Format == MpvFormat.Double && !IsStaleFileEvent():
                 double duration = *(double*)prop.Data;
                 if (double.IsFinite(duration))
                     DurationChanged?.Invoke(duration);
@@ -691,20 +922,47 @@ public sealed class MpvEngine : IMediaEngine
                 MuteChanged?.Invoke((*(int*)prop.Data) != 0);
                 break;
 
-            case TagChapter:
-                long chapter = prop.Format == MpvFormat.Int64 ? *(long*)prop.Data : -1;
+            case TagSpeed when prop.Format == MpvFormat.Double:
+                double speed = *(double*)prop.Data;
+                if (double.IsFinite(speed) && AcceptPendingEcho(ref _pendingSpeed, ref _pendingSpeedSetTickMs, speed))
+                    SpeedChanged?.Invoke(speed);
+                break;
+
+            case TagSubDelay when prop.Format == MpvFormat.Double:
+                double subDelay = *(double*)prop.Data;
+                if (double.IsFinite(subDelay) && AcceptPendingEcho(ref _pendingSubDelay, ref _pendingSubDelaySetTickMs, subDelay))
+                    SubDelayChanged?.Invoke(subDelay);
+                break;
+
+            case TagAudioDelay when prop.Format == MpvFormat.Double:
+                double audioDelay = *(double*)prop.Data;
+                if (double.IsFinite(audioDelay) && AcceptPendingEcho(ref _pendingAudioDelay, ref _pendingAudioDelaySetTickMs, audioDelay))
+                    AudioDelayChanged?.Invoke(audioDelay);
+                break;
+
+            case TagChapter when !IsStaleFileEvent():
+                long chapter = prop.Format == MpvFormat.Int64 && prop.Data != IntPtr.Zero ? *(long*)prop.Data : -1;
                 Interlocked.Exchange(ref _currentChapterIndex, chapter);
                 RefreshChapterSnapshot(ctx, chapter);
                 break;
 
-            case TagTrackCount:
-            case TagSid:
-            case TagAid:
+            case TagTrackCount when !IsStaleFileEvent():
+            case TagSid when !IsStaleFileEvent():
+            case TagAid when !IsStaleFileEvent():
+                if (tag == TagAid)
+                {
+                    string? nextAid = prop.Format == MpvFormat.String && prop.Data != IntPtr.Zero
+                        ? MpvUtf8.Read(*(IntPtr*)prop.Data)
+                        : null;
+                    string? prevAid = Interlocked.Exchange(ref _lastAudioTrackId, nextAid);
+                    if (prevAid is not null && !string.Equals(prevAid, nextAid, StringComparison.OrdinalIgnoreCase))
+                        Volatile.Write(ref _lastAudioBitrateBps, 0);
+                }
                 RefreshTrackSnapshots(ctx);
                 break;
 
-            case TagVideoDisplayWidth:
-            case TagVideoDisplayHeight:
+            case TagVideoDisplayWidth when !IsStaleFileEvent():
+            case TagVideoDisplayHeight when !IsStaleFileEvent():
                 RefreshVideoDisplaySize(ctx);
                 break;
         }
@@ -760,11 +1018,14 @@ public sealed class MpvEngine : IMediaEngine
         ChaptersChanged?.Invoke(index, chapters);
     }
 
-    private unsafe void CommandAsync(params string[] args)
+    private unsafe bool CommandAsync(params string[] args) =>
+        CommandAsyncWithReply(0, args);
+
+    private unsafe bool CommandAsyncWithReply(ulong replyUserdata, params string[] args)
     {
         IntPtr ctx = GetLiveContext();
         if (ctx == IntPtr.Zero || args.Length == 0)
-            return;
+            return false;
 
         IntPtr* nativeArgs = stackalloc IntPtr[args.Length + 1];
         for (int i = 0; i <= args.Length; i++)
@@ -775,8 +1036,9 @@ public sealed class MpvEngine : IMediaEngine
             for (int i = 0; i < args.Length; i++)
                 nativeArgs[i] = MpvUtf8.Alloc(args[i]);
 
-            int err = MpvNative.mpv_command_async(ctx, 0, nativeArgs);
+            int err = MpvNative.mpv_command_async(ctx, replyUserdata, nativeArgs);
             LogIfError("mpv_command_async", args[0], err);
+            return err >= 0;
         }
         finally
         {

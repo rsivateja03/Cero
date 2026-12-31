@@ -46,7 +46,7 @@ public static class TrueTypeFontReader
                     return null;
 
                 fontOffset = ReadUInt32BE(stream);
-                if (fontOffset + 12 > stream.Length)
+                if ((ulong)fontOffset + 12UL > (ulong)stream.Length)
                     return null;
             }
 

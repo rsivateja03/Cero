@@ -20,25 +20,27 @@ internal static class CrossProcessFileLock
         bool acquired = false;
         try
         {
-            mutex = new Mutex(initiallyOwned: false, mutexName);
             try
             {
-                acquired = mutex.WaitOne(MutexTimeout);
+                mutex = new Mutex(initiallyOwned: false, mutexName);
+                try
+                {
+                    acquired = mutex.WaitOne(MutexTimeout);
+                }
+                catch (AbandonedMutexException ex)
+                {
+                    acquired = true;
+                    AppLog.Warn(LogLayer.Core, nameof(CrossProcessFileLock), $"Recovered abandoned file mutex for '{filePath}'", ex);
+                }
+
+                if (!acquired)
+                    AppLog.Warn(LogLayer.Core, nameof(CrossProcessFileLock), $"Timed out waiting for file mutex on '{filePath}'; continuing without lock.");
             }
-            catch (AbandonedMutexException ex)
+            catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
             {
-                acquired = true;
-                AppLog.Warn(LogLayer.Core, nameof(CrossProcessFileLock), $"Recovered abandoned file mutex for '{filePath}'", ex);
+                AppLog.Warn(LogLayer.Core, nameof(CrossProcessFileLock), $"Could not open file mutex for '{filePath}'; continuing without lock", ex);
             }
 
-            if (!acquired)
-                AppLog.Warn(LogLayer.Core, nameof(CrossProcessFileLock), $"Timed out waiting for file mutex on '{filePath}'; continuing without lock.");
-
-            return action();
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
-        {
-            AppLog.Warn(LogLayer.Core, nameof(CrossProcessFileLock), $"Could not open file mutex for '{filePath}'; continuing without lock", ex);
             return action();
         }
         finally

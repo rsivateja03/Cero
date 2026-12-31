@@ -61,7 +61,7 @@ public sealed class TopBarController : IDisposable
 
     public void SetHideDelay(double seconds)
     {
-        double clamped = double.IsFinite(seconds) ? Math.Clamp(seconds, 0.5, 5.0) : 1.5;
+        double clamped = double.IsFinite(seconds) ? Math.Clamp(seconds, 0.5, 8.0) : 1.5;
         _hideTimer.Interval = TimeSpan.FromSeconds(clamped);
 
         if (_hideTimer.IsEnabled)

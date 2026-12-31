@@ -14,7 +14,13 @@ public static class AtomicFile
         string tempPath = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(tempPath, contents);
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(contents);
+                stream.Write(utf8);
+                stream.Flush(flushToDisk: true);
+            }
+
             File.Move(tempPath, path, overwrite: true);
         }
         catch

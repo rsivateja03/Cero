@@ -106,7 +106,7 @@ public static unsafe partial class RawInputNative
             RawInputMousePacket packet;
             uint packetSize = (uint)sizeof(RawInputMousePacket);
             uint copied = GetRawInputData(hRawInput, RidInput, &packet, ref packetSize, headerSize);
-            if (copied >= headerSize &&
+            if (copied >= packetSize &&
                 copied != uint.MaxValue &&
                 (packet.Mouse.UsButtonFlags & (RiMouseWheel | RiMouseHWheel)) != 0)
             {

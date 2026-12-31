@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Win32;
 using Cero.Core.Diagnostics;
 using Cero.Core.Persistence;
@@ -11,7 +12,13 @@ public static class AppIdentity
     public const string AppName = AppPaths.AppName;
     public const string AppUserModelId = $"{AppName}.MediaPlayer";
     public const string SingleInstanceMutexName = $@"Local\{AppName}_SingleInstance_Mutex";
-    public const string SingleInstancePipeName = $"{AppName}_SingleInstance_Pipe";
+    public static readonly string SingleInstancePipeName = $"{AppName}_SingleInstance_Pipe_{GetSessionId()}";
+
+    private static int GetSessionId()
+    {
+        using Process self = Process.GetCurrentProcess();
+        return self.SessionId;
+    }
 
     /// <summary>Registers the process AUMID and HKCU shell metadata. Call before creating windows.</summary>
     public static void Register()

@@ -17,6 +17,7 @@ namespace Cero.App.Composition;
 public sealed class PlayerComposer : IDisposable
 {
     private readonly List<IDisposable> _disposables = [];
+    private readonly DispatcherQueue _dispatcher;
     private bool _disposed;
 
     public IMediaEngine Engine { get; }
@@ -101,6 +102,7 @@ public sealed class PlayerComposer : IDisposable
         Action restoreFocus)
     {
         // Ordered from longest-lived to shortest-lived; Dispose() tears down in reverse order.
+        _dispatcher = dispatcher;
         DisplayServices = Track(new DisplayServices());
         Engine = Track(new MpvEngine());
         Session = new PlayerSession();
@@ -207,7 +209,7 @@ public sealed class PlayerComposer : IDisposable
             onResetToEmptyState: onResetToEmptyState,
             onFileSwitching: onFileSwitching));
 
-        Drop = new DropController(Engine, Session, Playlist, Toast);
+        Drop = new DropController(Engine, Session, Playlist, Toast, isDisposed: () => _disposed);
 
         Shaders = new ShaderController(Engine, Session, preferencesStore, Toast, onShadersChanged);
 
@@ -251,11 +253,14 @@ public sealed class PlayerComposer : IDisposable
         AudioDisconnect = Track(new AudioDisconnectWatcher(() =>
             dispatcher.TryEnqueue(() =>
             {
-                if (Session.HasMedia && !Session.IsPaused)
+                if (!_disposed && Session.HasMedia && !Session.IsPaused)
                     Transport.SetPaused(true);
             })));
         Engine.FileLoaded += OnAudioOutputPossiblyChanged;
         Engine.PauseChanged += OnEnginePauseChangedForAudio;
+        Engine.SpeedChanged += OnEngineSpeedChanged;
+        Engine.SubDelayChanged += OnEngineSubDelayChanged;
+        Engine.AudioDelayChanged += OnEngineAudioDelayChanged;
 
         Settings = Track(new SettingsCoordinator(
             preferencesStore,
@@ -287,6 +292,45 @@ public sealed class PlayerComposer : IDisposable
             AudioDisconnect.RefreshActiveEndpoint();
     }
 
+    private void OnEngineSpeedChanged(double speed)
+    {
+        if (!double.IsFinite(speed) || speed <= 0)
+            return;
+
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (!_disposed && Session.HasMedia && Math.Abs(Session.Speed - speed) >= 0.001)
+            {
+                Session.Speed = speed;
+                Session.NotifyChanged();
+            }
+        });
+    }
+
+    private void OnEngineSubDelayChanged(double seconds)
+    {
+        if (!double.IsFinite(seconds))
+            return;
+
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (!_disposed && Session.HasMedia)
+                Session.SubDelaySeconds = seconds;
+        });
+    }
+
+    private void OnEngineAudioDelayChanged(double seconds)
+    {
+        if (!double.IsFinite(seconds))
+            return;
+
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (!_disposed && Session.HasMedia)
+                Session.AudioDelaySeconds = seconds;
+        });
+    }
+
     private T Track<T>(T disposable) where T : IDisposable
     {
         _disposables.Add(disposable);
@@ -301,6 +345,9 @@ public sealed class PlayerComposer : IDisposable
         _disposed = true;
         Engine.FileLoaded -= OnAudioOutputPossiblyChanged;
         Engine.PauseChanged -= OnEnginePauseChangedForAudio;
+        Engine.SpeedChanged -= OnEngineSpeedChanged;
+        Engine.SubDelayChanged -= OnEngineSubDelayChanged;
+        Engine.AudioDelayChanged -= OnEngineAudioDelayChanged;
 
         // Flush resume position before disposing engine/stores.
         Playlist.SaveCurrentResumePosition();

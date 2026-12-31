@@ -45,7 +45,7 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
 
     private async void ResetAllSettings_Click(object sender, RoutedEventArgs e)
     {
-        if (_ctx is not { } ctx || ctx.IsClosed())
+        if (_ctx is not { } ctx || ctx.IsClosed() || !ctx.TryBeginDialog())
             return;
 
         try
@@ -73,6 +73,10 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
         catch (Exception ex)
         {
             AppLog.Error(nameof(SettingsWindow), "Reset all settings failed", ex);
+        }
+        finally
+        {
+            ctx.EndDialog();
         }
     }
 
@@ -146,7 +150,7 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
 
     private async void ExportSettings_Click(object sender, RoutedEventArgs e)
     {
-        if (_ctx is not { } ctx)
+        if (_ctx is not { } ctx || ctx.IsClosed() || !ctx.TryBeginDialog())
             return;
 
         try
@@ -169,13 +173,18 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
         catch (Exception ex)
         {
             AppLog.Error(nameof(SettingsWindow), "Export failed", ex);
-            SetBackupStatus($"Export failed: {ex.Message}");
+            if (!ctx.IsClosed())
+                SetBackupStatus($"Export failed: {ex.Message}");
+        }
+        finally
+        {
+            ctx.EndDialog();
         }
     }
 
     private async void ImportSettings_Click(object sender, RoutedEventArgs e)
     {
-        if (_ctx is not { } ctx)
+        if (_ctx is not { } ctx || ctx.IsClosed() || !ctx.TryBeginDialog())
             return;
 
         try
@@ -248,7 +257,12 @@ public sealed partial class AboutSettingsPage : UserControl, ISettingsPage
         catch (Exception ex)
         {
             AppLog.Error(nameof(SettingsWindow), "Import failed", ex);
-            SetBackupStatus($"Import failed: {ex.Message}");
+            if (!ctx.IsClosed())
+                SetBackupStatus($"Import failed: {ex.Message}");
+        }
+        finally
+        {
+            ctx.EndDialog();
         }
     }
 

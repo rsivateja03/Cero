@@ -44,6 +44,7 @@ public sealed class PreferencesStore : IDisposable
     private string? _lastKnownJson;
     private long _snapshotVersion;
     private long _lastWrittenVersion;
+    private int _consecutiveFlushFailures;
     private bool _replaceAllPending;
     private bool _hasPendingWrite;
     private bool _disposed;
@@ -137,7 +138,7 @@ public sealed class PreferencesStore : IDisposable
             ApplyUpdate(_ => normalized, replaceAll: true);
             return true;
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             AppLog.Error(LogLayer.Core, nameof(PreferencesStore), "Settings import failed", ex);
             error = "Invalid JSON format.";
@@ -147,29 +148,30 @@ public sealed class PreferencesStore : IDisposable
 
     public void Flush()
     {
-        PreferencesModel? baseline;
-        PreferencesModel target;
-        bool replaceAll;
-        long version;
-
-        lock (_gate)
-        {
-            if (!_hasPendingWrite)
-                return;
-
-            _hasPendingWrite = false;
-            version = ++_snapshotVersion;
-            replaceAll = _replaceAllPending;
-            _replaceAllPending = false;
-            baseline = _pendingBaseline;
-            _pendingBaseline = null;
-            target = _current;
-            _debounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        }
-
         PreferencesModel? mergedNotification = null;
         lock (_ioGate)
         {
+            PreferencesModel? baseline;
+            PreferencesModel target;
+            bool replaceAll;
+            long version;
+
+            lock (_gate)
+            {
+                if (!_hasPendingWrite)
+                    return;
+
+                _hasPendingWrite = false;
+                version = ++_snapshotVersion;
+                replaceAll = _replaceAllPending;
+                _replaceAllPending = false;
+                baseline = _pendingBaseline;
+                _pendingBaseline = null;
+                target = _current;
+                if (!_disposed)
+                    _debounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            }
+
             if (version <= _lastWrittenVersion)
                 return;
 
@@ -202,6 +204,7 @@ public sealed class PreferencesStore : IDisposable
 
                 lock (_gate)
                 {
+                    _consecutiveFlushFailures = 0;
                     if (!_hasPendingWrite && !_disposed)
                     {
                         _current = toWrite;
@@ -211,7 +214,28 @@ public sealed class PreferencesStore : IDisposable
             }
             catch (Exception ex)
             {
-                AppLog.Error(LogLayer.Core, nameof(PreferencesStore), "Settings save failed", ex);
+                AppLog.Error(LogLayer.Core, nameof(PreferencesStore), "Settings save failed; keeping changes pending", ex);
+                lock (_gate)
+                {
+                    _hasPendingWrite = true;
+                    if (replaceAll)
+                    {
+                        _replaceAllPending = true;
+                        _pendingBaseline = null;
+                    }
+                    else if (!_replaceAllPending && baseline is not null)
+                    {
+                        // Restore the earlier baseline so fields from the failed flush remain in the diff against any racing Update().
+                        _pendingBaseline = baseline;
+                    }
+
+                    _consecutiveFlushFailures++;
+                    if (!_disposed && _consecutiveFlushFailures <= 3)
+                    {
+                        TimeSpan backoff = TimeSpan.FromSeconds(1 << (_consecutiveFlushFailures - 1));
+                        _debounceTimer.Change(backoff, Timeout.InfiniteTimeSpan);
+                    }
+                }
             }
         }
 
@@ -280,6 +304,7 @@ public sealed class PreferencesStore : IDisposable
             }
 
             _hasPendingWrite = true;
+            _consecutiveFlushFailures = 0;
             _debounceTimer.Change(_debounceDelay, Timeout.InfiniteTimeSpan);
         }
 
@@ -334,7 +359,7 @@ public sealed class PreferencesStore : IDisposable
                             return 0;
                     }
 
-                    PreferencesModel parsed = (JsonSerializer.Deserialize(raw, PreferencesJsonContext.Default.Preferences)
+                    PreferencesModel parsed = (DeserializeWithLegacyMigration(raw)
                                               ?? new PreferencesModel()).Normalize();
 
                     lock (_gate)
@@ -417,13 +442,22 @@ public sealed class PreferencesStore : IDisposable
 
     private PreferencesModel Load(out string? rawJson)
     {
-        var (model, json) = CrossProcessFileLock.Run(_filePath, () =>
+        try
         {
-            PreferencesModel loaded = LoadFromDiskUnlocked(out string? text);
-            return (loaded, text);
-        });
-        rawJson = json;
-        return model;
+            var (model, json) = CrossProcessFileLock.Run(_filePath, () =>
+            {
+                PreferencesModel loaded = LoadFromDiskUnlocked(out string? text);
+                return (loaded, text);
+            });
+            rawJson = json;
+            return model;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogLayer.Core, nameof(PreferencesStore), "Settings file temporarily locked at startup; using defaults in memory", ex);
+            rawJson = null;
+            return new PreferencesModel().Normalize();
+        }
     }
 
     private PreferencesModel LoadFromDiskUnlocked(out string? rawJson)
@@ -432,17 +466,18 @@ public sealed class PreferencesStore : IDisposable
         if (!File.Exists(_filePath))
             return new PreferencesModel().Normalize();
 
+        // Let transient IOException / UnauthorizedAccessException propagate so Flush() never overwrites settings.json with defaults.
+        rawJson = CrossProcessFileLock.ReadAllTextWithRetry(_filePath);
+        if (string.IsNullOrWhiteSpace(rawJson))
+            return new PreferencesModel().Normalize();
+
         try
         {
-            rawJson = CrossProcessFileLock.ReadAllTextWithRetry(_filePath);
-            if (string.IsNullOrWhiteSpace(rawJson))
-                return new PreferencesModel().Normalize();
-
             PreferencesModel loaded = DeserializeWithLegacyMigration(rawJson)
                                       ?? new PreferencesModel();
             return loaded.Normalize();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             AppLog.Warn(LogLayer.Core, nameof(PreferencesStore), "Settings file unreadable, backing up and using defaults", ex);
             BackupCorruptFile();
@@ -451,23 +486,30 @@ public sealed class PreferencesStore : IDisposable
         }
     }
 
-    private static PreferencesModel? DeserializeWithLegacyMigration(string json)
+    internal static PreferencesModel? DeserializeWithLegacyMigration(string json)
     {
         // Preferences has >64 properties, so System.Text.Json's LargeObjectWithParameterizedConstructorConverter
-        // passes default(T) (0/false) for omitted properties instead of keeping init defaults. Overlay partial JSON
-        // onto serialized defaults whenever any known key is absent.
+        // passes default(T) (0/false) for omitted properties instead of keeping init defaults. Overlay partial
+        // or non-PascalCase JSON onto serialized defaults.
         if (JsonNode.Parse(json) is JsonObject incoming)
         {
             HashSet<string> known = KnownPreferenceKeys.Value;
-            if (!ContainsAllKeysCaseInsensitive(incoming, known))
+            if (!ContainsAllKeysExact(incoming, known))
             {
                 if (JsonSerializer.SerializeToNode(new PreferencesModel(), PreferencesJsonContext.Default.Preferences) is JsonObject merged)
                 {
+                    bool hasShortcutsVersion = false;
                     foreach (var (key, value) in incoming)
                     {
+                        if (string.Equals(key, nameof(PreferencesModel.ShortcutsVersion), StringComparison.OrdinalIgnoreCase))
+                            hasShortcutsVersion = true;
+
                         string? canonicalKey = FindKeyCaseInsensitive(merged, key);
                         merged[canonicalKey ?? key] = value?.DeepClone();
                     }
+
+                    if (!hasShortcutsVersion)
+                        merged[nameof(PreferencesModel.ShortcutsVersion)] = 0;
 
                     return merged.Deserialize(PreferencesJsonContext.Default.Preferences);
                 }
@@ -477,20 +519,18 @@ public sealed class PreferencesStore : IDisposable
         return JsonSerializer.Deserialize(json, PreferencesJsonContext.Default.Preferences);
     }
 
-    private static bool ContainsAllKeysCaseInsensitive(JsonObject obj, HashSet<string> requiredKeys)
+    private static bool ContainsAllKeysExact(JsonObject obj, HashSet<string> requiredKeys)
     {
         if (obj.Count < requiredKeys.Count)
             return false;
 
-        int matched = 0;
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, _) in obj)
+        foreach (string required in requiredKeys)
         {
-            if (requiredKeys.Contains(key) && seen.Add(key))
-                matched++;
+            if (!obj.ContainsKey(required))
+                return false;
         }
 
-        return matched == requiredKeys.Count;
+        return true;
     }
 
     private static string? FindKeyCaseInsensitive(JsonObject obj, string target)
