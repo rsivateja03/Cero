@@ -81,5 +81,41 @@ public sealed class PlatformServicesTests : IDisposable
         display.SetAwakeLock(false);
         display.SetAwakeLock(false);
     }
+
+    [Fact]
+    public void AudioDisconnectWatcher_NormalizesAndMatchesWasapiEndpointKeys()
+    {
+        const string speakersMpv = "wasapi/{ac4459cd-7ff7-46a1-986d-604157994457}";
+        const string speakersCore = "{0.0.0.00000000}.{ac4459cd-7ff7-46a1-986d-604157994457}";
+        const string headsetCore = "{0.0.0.00000000}.{e970a7b4-14f4-4216-9d60-79c0d96cb021}";
+        const string captureCore = "{0.0.1.00000000}.{e970a7b4-14f4-4216-9d60-79c0d96cb021}";
+
+        Assert.Null(AudioDisconnectWatcher.ExtractEndpointKey("auto"));
+        Assert.Null(AudioDisconnectWatcher.ExtractEndpointKey(null));
+        Assert.Null(AudioDisconnectWatcher.ExtractEndpointKey(captureCore));
+        Assert.Equal("{ac4459cd-7ff7-46a1-986d-604157994457}", AudioDisconnectWatcher.ExtractEndpointKey(speakersMpv));
+        Assert.True(AudioDisconnectWatcher.EndpointKeysMatch(speakersMpv, speakersCore));
+        Assert.False(AudioDisconnectWatcher.EndpointKeysMatch(speakersCore, headsetCore));
+
+        // Pinned device ignores Windows default disconnects and pauses only for the pinned endpoint.
+        string? pinnedKey = AudioDisconnectWatcher.ExtractEndpointKey(speakersMpv);
+        Assert.False(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
+            headsetCore, pinnedKey, headsetCore, headsetCore, headsetCore, disconnectedHasSession: true));
+        Assert.True(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
+            speakersCore, pinnedKey, headsetCore, null, null, disconnectedHasSession: false));
+
+        // Auto mode with live session on Speakers ignores BT headset disconnect even if BT was default.
+        Assert.False(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
+            headsetCore, null, headsetCore, speakersCore, speakersCore, disconnectedHasSession: false));
+        // Fast WASAPI migration: session already moved to Speakers, but last active output was BT.
+        Assert.True(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
+            headsetCore, null, headsetCore, speakersCore, headsetCore, disconnectedHasSession: false));
+        // Capture endpoint disconnect never pauses.
+        Assert.False(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
+            captureCore, null, headsetCore, headsetCore, headsetCore, disconnectedHasSession: true));
+        // No session info yet falls back to default render endpoint.
+        Assert.True(AudioDisconnectWatcher.ShouldPauseOnDisconnect(
+            headsetCore, null, headsetCore, null, null, disconnectedHasSession: false));
+    }
 }
 

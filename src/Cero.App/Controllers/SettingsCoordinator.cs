@@ -139,6 +139,7 @@ public sealed class SettingsCoordinator : IDisposable
         _volume.SetIconStyle(prefs.IconStyle);
         _playlist.SyncKeepOpen();
         _keyboard.UpdateKeymap(prefs);
+        _audioDisconnectWatcher.SetTargetDevice(prefs.AudioDevice);
         _audioDisconnectWatcher.SetEnabled(prefs.PauseOnAudioDisconnect);
         _applyOsdButtonVisibility(prefs);
         _applyIconStyle(prefs.IconStyle);

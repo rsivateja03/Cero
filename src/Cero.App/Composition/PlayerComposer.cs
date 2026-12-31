@@ -254,6 +254,8 @@ public sealed class PlayerComposer : IDisposable
                 if (Session.HasMedia && !Session.IsPaused)
                     Transport.SetPaused(true);
             })));
+        Engine.FileLoaded += OnAudioOutputPossiblyChanged;
+        Engine.PauseChanged += OnEnginePauseChangedForAudio;
 
         Settings = Track(new SettingsCoordinator(
             preferencesStore,
@@ -276,6 +278,15 @@ public sealed class PlayerComposer : IDisposable
             dispatcher));
     }
 
+    private void OnAudioOutputPossiblyChanged() =>
+        AudioDisconnect.RefreshActiveEndpoint();
+
+    private void OnEnginePauseChangedForAudio(bool isPaused)
+    {
+        if (!isPaused)
+            AudioDisconnect.RefreshActiveEndpoint();
+    }
+
     private T Track<T>(T disposable) where T : IDisposable
     {
         _disposables.Add(disposable);
@@ -288,6 +299,8 @@ public sealed class PlayerComposer : IDisposable
             return;
 
         _disposed = true;
+        Engine.FileLoaded -= OnAudioOutputPossiblyChanged;
+        Engine.PauseChanged -= OnEnginePauseChangedForAudio;
 
         // Flush resume position before disposing engine/stores.
         Playlist.SaveCurrentResumePosition();
