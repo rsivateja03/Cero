@@ -1,4 +1,4 @@
-# Cero
+<h1><img src="installer/assets/logo-256.png" width="36" height="36" align="absmiddle" alt="Cero" />&nbsp;&nbsp;Cero</h1>
 
 A WinUI 3 + `libmpv` video player for Windows x64, published as Native AOT.
 
@@ -46,8 +46,6 @@ Download the latest installer (`Cero-Setup-<version>-x64.exe`) from **[GitHub Re
 Most of the code in this repo was written by AI. I directed the features, UI/UX choices, and manual testing/bug-finding, and had AI handle implementation, debugging, and audits.
 
 ## Building from source
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the solution layout (`Cero.slnx`).
 
 ### Prerequisites
 
