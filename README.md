@@ -1,6 +1,8 @@
-<h1><img src="installer/assets/logo-256.png" width="36" height="36" align="absmiddle" alt="Cero" />&nbsp;&nbsp;Cero</h1>
-
-A WinUI 3 + `libmpv` video player for Windows x64, published as Native AOT.
+<p align="center">
+  <img src="installer/assets/logo-256.png" width="64" height="64" alt="Cero logo" />
+</p>
+<h1 align="center">Cero</h1>
+<p align="center">A WinUI 3 + <code>libmpv</code> video player for Windows x64, published as Native AOT.</p>
 
 ![Cero playing Big Buck Bunny with the edge-gradient OSD](assets/screenshots/player-hero.jpg)
 
