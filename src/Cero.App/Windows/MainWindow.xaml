@@ -82,6 +82,30 @@
         </StackPanel>
 
         <!-- Unified Custom Top Bar (Scrim / Solid Panel / Floating Caption Pill) -->
+        <!-- Atmospheric Edge Gradients (separate from control hit-test boxes so tall fades never trap hover) -->
+        <Border
+            x:Name="TopBarEdgeScrim"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Stretch"
+            Height="104"
+            Opacity="0"
+            IsHitTestVisible="False">
+            <Border.OpacityTransition>
+                <ScalarTransition Duration="0:0:0.2" />
+            </Border.OpacityTransition>
+        </Border>
+        <Border
+            x:Name="OsdEdgeScrim"
+            VerticalAlignment="Bottom"
+            HorizontalAlignment="Stretch"
+            Height="240"
+            Opacity="0"
+            IsHitTestVisible="False">
+            <Border.OpacityTransition>
+                <ScalarTransition Duration="0:0:0.2" />
+            </Border.OpacityTransition>
+        </Border>
+
         <Grid
             x:Name="TopBarRegion"
             Height="48"

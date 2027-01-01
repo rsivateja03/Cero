@@ -27,7 +27,7 @@
                 x:Name="EdgeGradientOpacityCard"
                 HorizontalAlignment="Stretch"
                 Header="Gradient darkness"
-                Description="How dark the top and bottom edge gradients get (40%–90%).">
+                Description="Peak darkness at the top and bottom edges (40%–90%).">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Slider x:Name="EdgeGradientOpacitySlider" Width="170" Minimum="40" Maximum="90" StepFrequency="5" VerticalAlignment="Center" />
                     <TextBlock x:Name="EdgeGradientOpacityValue" Width="48" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />

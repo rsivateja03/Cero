@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+ using System.Runtime.InteropServices;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window
             rootContainer: RootGrid,
             videoCursorHost: VideoCursorHost,
             topBarRegion: TopBarRegion,
+            topBarEdgeScrim: TopBarEdgeScrim,
             topBarSurface: TopBarSurface,
             topBarDragArea: TopBarDragArea,
             topBarCaptionPill: TopBarCaptionPill,
@@ -103,6 +104,7 @@ public sealed partial class MainWindow : Window
             maximizeRestoreButton: MaximizeRestoreButton,
             closeButton: CloseButton,
             osdBar: OsdBar,
+            osdEdgeScrim: OsdEdgeScrim,
             osdTitleRow: OsdTitleRow,
             osdTimelineRow: OsdTimelineRow,
             osdLeftGroup: OsdLeftControlsGroup,

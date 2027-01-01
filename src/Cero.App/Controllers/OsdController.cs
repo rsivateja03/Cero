@@ -17,12 +17,15 @@ namespace Cero.App.Controllers;
 public sealed class OsdController : IDisposable
 {
     public const double ProximityHeightDip = 160.0;
-    private const double OsdTransparentTopPaddingDip = 36.0;
+    private const double MinEdgeScrimHeightDip = 180.0;
+    private const double MaxEdgeScrimHeightDip = 280.0;
+    private const double EdgeScrimHeightFraction = 0.30;
     private const double SubtitleClearanceMarginDip = 2.0;
     private const double EmptyChapterHeaderReserveDip = 14.0;
 
     private const double TitleSlideUpOffsetY = -14.0;
     private readonly Border _osdBar;
+    private readonly Border _osdEdgeScrim;
     private readonly FrameworkElement _rootContainer;
     private readonly UIElement _titleRow;
     private readonly UIElement _timelineRow;
@@ -69,6 +72,7 @@ public sealed class OsdController : IDisposable
 
     public OsdController(
         Border osdBar,
+        Border osdEdgeScrim,
         FrameworkElement rootContainer,
         UIElement titleRow,
         UIElement timelineRow,
@@ -84,6 +88,7 @@ public sealed class OsdController : IDisposable
         PreferencesStore preferencesStore)
     {
         _osdBar = osdBar;
+        _osdEdgeScrim = osdEdgeScrim;
         _rootContainer = rootContainer;
         _titleRow = titleRow;
         _timelineRow = timelineRow;
@@ -118,8 +123,11 @@ public sealed class OsdController : IDisposable
             UpdateSubtitlePosition();
     }
 
-    private void OnRootContainerSizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void OnRootContainerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
         UpdateFloatingPillWidth();
+        UpdateEdgeScrimHeight();
+    }
 
     public void ApplyPreferences(double hideDelaySeconds, bool keepOsdOnPause)
     {
@@ -163,13 +171,23 @@ public sealed class OsdController : IDisposable
         else
         {
             _osdBar.Margin = new Thickness(0);
-            _osdBar.Padding = new Thickness(20, OsdTransparentTopPaddingDip, 20, 12);
+            _osdBar.Padding = new Thickness(20, 12, 20, 12);
             _osdBar.CornerRadius = new CornerRadius(0);
         }
 
         ApplyScrimTheme();
         UpdateFloatingPillWidth();
+        UpdateEdgeScrimHeight();
         UpdateSubtitlePosition();
+    }
+
+    private void UpdateEdgeScrimHeight()
+    {
+        double rootHeight = _rootContainer.ActualHeight;
+        double target = rootHeight > 0
+            ? Math.Clamp(rootHeight * EdgeScrimHeightFraction, MinEdgeScrimHeightDip, MaxEdgeScrimHeightDip)
+            : 240.0;
+        _osdEdgeScrim.Height = target;
     }
 
     public void ApplyFloatingPillLength(int percent)
@@ -211,6 +229,8 @@ public sealed class OsdController : IDisposable
             _osdBar.Background = new SolidColorBrush(Colors.Transparent);
             _osdBar.BorderThickness = new Thickness(0);
             _osdBar.BorderBrush = null;
+            _osdEdgeScrim.Background = null;
+            _osdEdgeScrim.Opacity = 0;
             return;
         }
 
@@ -219,6 +239,8 @@ public sealed class OsdController : IDisposable
             _osdBar.Background = OsdSurfaceHelper.BuildSurfaceBrush(_panelSurfaceOpacityPercent);
             _osdBar.BorderBrush = OsdSurfaceHelper.ResolveSurfaceBorderBrush();
             _osdBar.BorderThickness = new Thickness(1);
+            _osdEdgeScrim.Background = null;
+            _osdEdgeScrim.Opacity = 0;
             return;
         }
 
@@ -227,13 +249,17 @@ public sealed class OsdController : IDisposable
             _osdBar.Background = OsdSurfaceHelper.BuildSurfaceBrush(_panelSurfaceOpacityPercent);
             _osdBar.BorderBrush = OsdSurfaceHelper.ResolveSurfaceBorderBrush();
             _osdBar.BorderThickness = new Thickness(0, 1, 0, 0);
+            _osdEdgeScrim.Background = null;
+            _osdEdgeScrim.Opacity = 0;
             return;
         }
 
         Color baseColor = OsdSurfaceHelper.ResolveScrimBaseColor();
-        _osdBar.Background = OsdSurfaceHelper.BuildLinearScrim(baseColor, OsdSurfaceHelper.PercentToAlpha(_edgeGradientOpacityPercent), darkAtStart: false);
+        _osdBar.Background = new SolidColorBrush(Colors.Transparent);
         _osdBar.BorderThickness = new Thickness(0);
         _osdBar.BorderBrush = null;
+        _osdEdgeScrim.Background = OsdSurfaceHelper.BuildLinearScrim(baseColor, OsdSurfaceHelper.PercentToAlpha(_edgeGradientOpacityPercent), darkAtStart: false);
+        _osdEdgeScrim.Opacity = _isVisible ? 1 : 0;
     }
 
     public void SetTitle(string title)
@@ -456,9 +482,8 @@ public sealed class OsdController : IDisposable
         if (!_isEmptyShell && _isVisible && rootHeight > 0)
         {
             double extraOffset = _layoutMode == OsdLayoutMode.FloatingPill ? 8.0 : 0.0;
-            double topPad = _layoutMode == OsdLayoutMode.EdgeGradient ? OsdTransparentTopPaddingDip : 0.0;
             double emptyChapterOffset = _chapterText.Visibility == Visibility.Visible ? 0.0 : EmptyChapterHeaderReserveDip;
-            double osdBottomClearance = Math.Max(0, _osdBar.ActualHeight - topPad - emptyChapterOffset) + extraOffset + SubtitleClearanceMarginDip;
+            double osdBottomClearance = Math.Max(0, _osdBar.ActualHeight - emptyChapterOffset) + extraOffset + SubtitleClearanceMarginDip;
             double liftedPos = (1.0 - (osdBottomClearance / rootHeight)) * 100.0;
             liftedPos = Math.Clamp(liftedPos, 50.0, 100.0);
             targetPos = Math.Min(basePos, liftedPos);
@@ -524,6 +549,7 @@ public sealed class OsdController : IDisposable
         _osdBar.Opacity = visible ? 1 : 0;
         _osdBar.Translation = visible ? Vector3.Zero : new Vector3(0, 12, 0);
         _osdBar.IsHitTestVisible = visible;
+        _osdEdgeScrim.Opacity = visible && !_isEmptyShell && _layoutMode == OsdLayoutMode.EdgeGradient ? 1 : 0;
         VisibilityChanged?.Invoke(visible);
         UpdateSubtitlePosition();
     }

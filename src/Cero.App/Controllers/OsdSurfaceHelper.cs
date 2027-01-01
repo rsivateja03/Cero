@@ -54,16 +54,9 @@ internal static class OsdSurfaceHelper
 
     public static LinearGradientBrush BuildLinearScrim(Color baseColor, byte maxAlpha, bool darkAtStart)
     {
-        // Multi-stop smoothstep-eased curve avoids a harsh visible drop-off at the fade edge.
-        ReadOnlySpan<(double Offset, double Factor)> stops =
-        [
-            (0.00, 0.00),
-            (0.24, 0.10),
-            (0.48, 0.32),
-            (0.72, 0.65),
-            (0.88, 0.88),
-            (1.00, 1.00)
-        ];
+        // Ease-in quadratic curve (t^2.0) starts with zero slope so the fade edge dissolves while keeping title text legible.
+        const int StopCount = 10;
+        const double Exponent = 2.0;
 
         var brush = new LinearGradientBrush
         {
@@ -71,9 +64,11 @@ internal static class OsdSurfaceHelper
             EndPoint = new Point(0, 1)
         };
 
-        foreach (var (offset, factor) in stops)
+        for (int i = 0; i <= StopCount; i++)
         {
-            double pos = darkAtStart ? 1.0 - offset : offset;
+            double t = (double)i / StopCount;
+            double factor = Math.Pow(t, Exponent);
+            double pos = darkAtStart ? 1.0 - t : t;
             byte a = (byte)Math.Round(maxAlpha * factor);
             var stop = new GradientStop { Offset = pos, Color = Color.FromArgb(a, baseColor.R, baseColor.G, baseColor.B) };
             if (darkAtStart)

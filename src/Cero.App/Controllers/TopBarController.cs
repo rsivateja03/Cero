@@ -13,12 +13,17 @@ namespace Cero.App.Controllers;
 public sealed class TopBarController : IDisposable
 {
     public const double ProximityHeightDip = 48.0;
+    private const double MinEdgeScrimHeightDip = 72.0;
+    private const double MaxEdgeScrimHeightDip = 128.0;
+    private const double EdgeScrimHeightFraction = 0.15;
     private const double FlushCaptionButtonWidth = 46.0;
     private const double FloatingCaptionButtonWidth = 38.0;
     private const float HiddenSlideOffsetY = -12.0f;
 
     private readonly Grid _topBarRegion;
+    private readonly Border _topBarEdgeScrim;
     private readonly Border _topBarSurface;
+    private readonly FrameworkElement _rootContainer;
     private readonly Grid _topBarDragArea;
     private readonly Border _topBarCaptionPill;
     private readonly Button[] _captionButtons;
@@ -36,7 +41,9 @@ public sealed class TopBarController : IDisposable
 
     public TopBarController(
         Grid topBarRegion,
+        Border topBarEdgeScrim,
         Border topBarSurface,
+        FrameworkElement rootContainer,
         Grid topBarDragArea,
         Border topBarCaptionPill,
         Button minimizeButton,
@@ -45,7 +52,9 @@ public sealed class TopBarController : IDisposable
         PlayerSession session)
     {
         _topBarRegion = topBarRegion;
+        _topBarEdgeScrim = topBarEdgeScrim;
         _topBarSurface = topBarSurface;
+        _rootContainer = rootContainer;
         _topBarDragArea = topBarDragArea;
         _topBarCaptionPill = topBarCaptionPill;
         _captionButtons = [minimizeButton, maximizeRestoreButton, closeButton];
@@ -57,6 +66,20 @@ public sealed class TopBarController : IDisposable
         _topBarRegion.Opacity = 1;
         _topBarRegion.Translation = Vector3.Zero;
         _topBarRegion.IsHitTestVisible = true;
+        _topBarEdgeScrim.Opacity = _layoutMode == OsdLayoutMode.EdgeGradient ? 1 : 0;
+        _rootContainer.SizeChanged += OnRootContainerSizeChanged;
+    }
+
+    private void OnRootContainerSizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateEdgeScrimHeight();
+
+    private void UpdateEdgeScrimHeight()
+    {
+        double rootHeight = _rootContainer.ActualHeight;
+        double target = rootHeight > 0
+            ? Math.Clamp(rootHeight * EdgeScrimHeightFraction, MinEdgeScrimHeightDip, MaxEdgeScrimHeightDip)
+            : 104.0;
+        _topBarEdgeScrim.Height = target;
     }
 
     public void SetHideDelay(double seconds)
@@ -101,7 +124,7 @@ public sealed class TopBarController : IDisposable
         }
         else
         {
-            _topBarRegion.Height = 64;
+            _topBarRegion.Height = 32;
             _topBarDragArea.Height = 32;
             _topBarCaptionPill.Height = 32;
             _topBarCaptionPill.Margin = new Thickness(0);
@@ -113,6 +136,7 @@ public sealed class TopBarController : IDisposable
             SetCaptionButtonWidths(FlushCaptionButtonWidth);
         }
 
+        UpdateEdgeScrimHeight();
         ApplyScrimTheme();
     }
 
@@ -133,6 +157,8 @@ public sealed class TopBarController : IDisposable
             _topBarSurface.Background = surfaceBrush;
             _topBarSurface.BorderBrush = borderBrush;
             _topBarSurface.BorderThickness = new Thickness(0, 0, 0, 1);
+            _topBarEdgeScrim.Background = null;
+            _topBarEdgeScrim.Opacity = 0;
             return;
         }
 
@@ -141,6 +167,8 @@ public sealed class TopBarController : IDisposable
             _topBarSurface.Background = new SolidColorBrush(Colors.Transparent);
             _topBarSurface.BorderThickness = new Thickness(0);
             _topBarSurface.BorderBrush = null;
+            _topBarEdgeScrim.Background = null;
+            _topBarEdgeScrim.Opacity = 0;
 
             _topBarCaptionPill.Background = surfaceBrush;
             _topBarCaptionPill.BorderBrush = borderBrush;
@@ -148,9 +176,11 @@ public sealed class TopBarController : IDisposable
         }
 
         Color baseColor = OsdSurfaceHelper.ResolveScrimBaseColor();
-        _topBarSurface.Background = OsdSurfaceHelper.BuildLinearScrim(baseColor, OsdSurfaceHelper.PercentToAlpha(_edgeGradientOpacityPercent), darkAtStart: true);
+        _topBarSurface.Background = new SolidColorBrush(Colors.Transparent);
         _topBarSurface.BorderThickness = new Thickness(0);
         _topBarSurface.BorderBrush = null;
+        _topBarEdgeScrim.Background = OsdSurfaceHelper.BuildLinearScrim(baseColor, OsdSurfaceHelper.PercentToAlpha(_edgeGradientOpacityPercent), darkAtStart: true);
+        _topBarEdgeScrim.Opacity = _isVisible ? 1 : 0;
     }
 
     public void SetPointerNearTop(bool isNearTop)
@@ -211,6 +241,7 @@ public sealed class TopBarController : IDisposable
         _topBarRegion.Opacity = visible ? 1 : 0;
         _topBarRegion.Translation = visible ? Vector3.Zero : new Vector3(0, HiddenSlideOffsetY, 0);
         _topBarRegion.IsHitTestVisible = visible;
+        _topBarEdgeScrim.Opacity = visible && _layoutMode == OsdLayoutMode.EdgeGradient ? 1 : 0;
     }
 
     private void SetCaptionButtonWidths(double width)
@@ -234,5 +265,6 @@ public sealed class TopBarController : IDisposable
         _disposed = true;
         _hideTimer.Stop();
         _hideTimer.Tick -= OnHideTick;
+        _rootContainer.SizeChanged -= OnRootContainerSizeChanged;
     }
 }

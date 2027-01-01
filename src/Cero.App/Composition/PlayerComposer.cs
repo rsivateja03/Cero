@@ -54,6 +54,7 @@ public sealed class PlayerComposer : IDisposable
         FrameworkElement rootContainer,
         CursorHostGrid videoCursorHost,
         Grid topBarRegion,
+        Border topBarEdgeScrim,
         Border topBarSurface,
         Grid topBarDragArea,
         Border topBarCaptionPill,
@@ -61,6 +62,7 @@ public sealed class PlayerComposer : IDisposable
         Button maximizeRestoreButton,
         Button closeButton,
         Border osdBar,
+        Border osdEdgeScrim,
         UIElement osdTitleRow,
         UIElement osdTimelineRow,
         UIElement osdLeftGroup,
@@ -119,6 +121,7 @@ public sealed class PlayerComposer : IDisposable
         Toast = Track(new ToastController(toastPill, toastIconHost, toastTextBlock));
         Osd = Track(new OsdController(
             osdBar,
+            osdEdgeScrim,
             rootContainer,
             osdTitleRow,
             osdTimelineRow,
@@ -134,7 +137,9 @@ public sealed class PlayerComposer : IDisposable
             preferencesStore));
         TopBar = Track(new TopBarController(
             topBarRegion,
+            topBarEdgeScrim,
             topBarSurface,
+            rootContainer,
             topBarDragArea,
             topBarCaptionPill,
             minimizeButton,
