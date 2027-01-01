@@ -24,6 +24,7 @@ public sealed class WindowChromeController : IDisposable
     private IntPtr _hwnd;
     private IntPtr _gcHandlePtr;
     private IntPtr _powerNotifyHandle;
+    private bool _sessionNotifyRegistered;
     private bool _hasUserMovedWindow;
     private bool _hasCustomWindowSize;
     private double? _manualBoxFraction;
@@ -763,6 +764,13 @@ public sealed class WindowChromeController : IDisposable
         _powerNotifyHandle = PowerNative.RegisterSuspendResumeNotification(_hwnd, PowerNative.DeviceNotifyWindowHandle);
         if (_powerNotifyHandle == IntPtr.Zero)
             AppLog.Warn(nameof(WindowChromeController), "RegisterSuspendResumeNotification failed; auto-pause on sleep disabled.");
+
+        if (!_sessionNotifyRegistered)
+        {
+            _sessionNotifyRegistered = PowerNative.WTSRegisterSessionNotification(_hwnd, PowerNative.NotifyForThisSession);
+            if (!_sessionNotifyRegistered)
+                AppLog.Warn(nameof(WindowChromeController), "WTSRegisterSessionNotification failed; auto-pause on lock disabled.");
+        }
     }
 
     private void UnregisterPowerNotifications()
@@ -770,6 +778,12 @@ public sealed class WindowChromeController : IDisposable
         IntPtr handle = Interlocked.Exchange(ref _powerNotifyHandle, IntPtr.Zero);
         if (handle != IntPtr.Zero)
             _ = PowerNative.UnregisterSuspendResumeNotification(handle);
+
+        if (_sessionNotifyRegistered && _hwnd != IntPtr.Zero)
+        {
+            _sessionNotifyRegistered = false;
+            _ = PowerNative.WTSUnRegisterSessionNotification(_hwnd);
+        }
     }
 
     private unsafe void RemoveSubclass()
@@ -846,10 +860,11 @@ public sealed class WindowChromeController : IDisposable
                         }
                     }
 
-                    if (msg == PowerNative.WmPowerBroadcast && wParam == PowerNative.PbtApmSuspend)
+                    if ((msg == PowerNative.WmPowerBroadcast && wParam == PowerNative.PbtApmSuspend) ||
+                        (msg == PowerNative.WmWtsSessionChange && wParam == PowerNative.WtsSessionLock))
                     {
                         controller.SystemSuspending?.Invoke();
-                        return 1;
+                        return msg == PowerNative.WmPowerBroadcast ? 1 : 0;
                     }
 
                     if (msg == WindowNativeMethods.WmNcDestroy)

@@ -251,9 +251,11 @@ public sealed class PlayerComposer : IDisposable
 
         TaskbarThumbnails = Track(new TaskbarThumbnailController(
             Chrome,
+            Engine,
             Session,
             Transport,
-            Playlist));
+            Playlist,
+            dispatcher));
 
         AudioDisconnect = Track(new AudioDisconnectWatcher(() =>
             dispatcher.TryEnqueue(() =>

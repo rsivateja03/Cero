@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Dispatching;
+using Cero.App.Engine;
 using Cero.App.State;
 using Cero.App.Windows;
 using Cero.Core.Diagnostics;
@@ -6,17 +8,21 @@ using Cero.Native.Win32;
 
 namespace Cero.App.Controllers;
 
-/// <summary>Manages the 3 Windows taskbar thumbnail preview buttons (Previous, Play/Pause, Next) via ITaskbarList3.</summary>
+/// <summary>Manages Windows taskbar thumbnail preview buttons and playback progress via ITaskbarList3.</summary>
 public sealed class TaskbarThumbnailController : IDisposable
 {
     private const uint IdPrevious = 1001;
     private const uint IdPlayPause = 1002;
     private const uint IdNext = 1003;
+    private const ulong ProgressTotal = 1000;
+    private const long ProgressUpdateMinIntervalMs = 500;
 
     private readonly WindowChromeController _chrome;
+    private readonly IMediaEngine _engine;
     private readonly PlayerSession _session;
     private readonly TransportController _transport;
     private readonly PlaylistController _playlist;
+    private readonly DispatcherQueue _dispatcher;
 
     private IntPtr _taskbarPtr;
     private IntPtr _prevIcon;
@@ -24,23 +30,33 @@ public sealed class TaskbarThumbnailController : IDisposable
     private IntPtr _pauseIcon;
     private IntPtr _nextIcon;
     private int _lastIconSizePx;
+    private uint _lastProgressState = uint.MaxValue;
+    private ulong _lastProgressValue = ulong.MaxValue;
+    private long _lastProgressTickMs;
+    private long _latestTimePosBits;
+    private int _progressUpdateQueued;
     private bool _buttonsAdded;
     private bool _disposed;
 
     public TaskbarThumbnailController(
         WindowChromeController chrome,
+        IMediaEngine engine,
         PlayerSession session,
         TransportController transport,
-        PlaylistController playlist)
+        PlaylistController playlist,
+        DispatcherQueue dispatcher)
     {
         _chrome = chrome;
+        _engine = engine;
         _session = session;
         _transport = transport;
         _playlist = playlist;
+        _dispatcher = dispatcher;
 
         _chrome.TaskbarButtonCreated += OnTaskbarButtonCreated;
         _chrome.TaskbarButtonClicked += OnTaskbarButtonClicked;
-        _session.StateChanged += UpdateButtons;
+        _session.StateChanged += OnSessionStateChanged;
+        _engine.TimePosChanged += OnTimePosChanged;
     }
 
     private void OnTaskbarButtonCreated()
@@ -70,6 +86,7 @@ public sealed class TaskbarThumbnailController : IDisposable
         if (hr >= 0)
         {
             _buttonsAdded = true;
+            UpdateProgress(force: true);
             return;
         }
 
@@ -82,6 +99,7 @@ public sealed class TaskbarThumbnailController : IDisposable
             if (retryHr >= 0)
             {
                 _buttonsAdded = true;
+                UpdateProgress(force: true);
                 return;
             }
             hr = retryHr;
@@ -91,10 +109,90 @@ public sealed class TaskbarThumbnailController : IDisposable
         if (_buttonsAdded)
         {
             UpdateButtons();
+            UpdateProgress(force: true);
             return;
         }
 
         AppLog.Warn(LogLayer.Native, nameof(TaskbarThumbnailController), $"ThumbBarAddButtons failed (HRESULT 0x{hr:X8})");
+    }
+
+    private void OnSessionStateChanged()
+    {
+        UpdateButtons();
+        UpdateProgress(force: false);
+    }
+
+    private void OnTimePosChanged(double seconds)
+    {
+        if (_disposed || !_buttonsAdded || _taskbarPtr == IntPtr.Zero)
+            return;
+
+        if (double.IsFinite(seconds) && seconds >= 0)
+            Volatile.Write(ref _latestTimePosBits, BitConverter.DoubleToInt64Bits(seconds));
+
+        if (Interlocked.Exchange(ref _progressUpdateQueued, 1) != 0)
+            return;
+
+        bool enqueued = _dispatcher.TryEnqueue(() =>
+        {
+            Volatile.Write(ref _progressUpdateQueued, 0);
+            UpdateProgress(force: false);
+        });
+        if (!enqueued)
+            Volatile.Write(ref _progressUpdateQueued, 0);
+    }
+
+    private void UpdateProgress(bool force)
+    {
+        if (_disposed || _taskbarPtr == IntPtr.Zero)
+            return;
+
+        IntPtr hwnd = _chrome.Hwnd;
+        if (hwnd == IntPtr.Zero)
+            return;
+
+        double duration = _session.DurationSeconds;
+        bool hasProgress = _session.HasMedia && double.IsFinite(duration) && duration > 0;
+        uint state = !hasProgress
+            ? TaskbarNative.TbpfNoProgress
+            : _session.IsPaused ? TaskbarNative.TbpfPaused : TaskbarNative.TbpfNormal;
+
+        if (state == TaskbarNative.TbpfNoProgress)
+        {
+            if (force || _lastProgressState != TaskbarNative.TbpfNoProgress)
+            {
+                _ = TaskbarNative.SetProgressState(_taskbarPtr, hwnd, TaskbarNative.TbpfNoProgress);
+                _lastProgressState = TaskbarNative.TbpfNoProgress;
+                _lastProgressValue = ulong.MaxValue;
+                Volatile.Write(ref _latestTimePosBits, 0);
+            }
+            return;
+        }
+
+        double pos = BitConverter.Int64BitsToDouble(Volatile.Read(ref _latestTimePosBits));
+        if (!double.IsFinite(pos) || pos <= 0)
+            pos = _session.PositionSeconds;
+        double fraction = double.IsFinite(pos) ? Math.Clamp(pos / duration, 0.0, 1.0) : 0.0;
+        ulong completed = (ulong)Math.Round(fraction * ProgressTotal);
+        long nowMs = Environment.TickCount64;
+        bool stateChanged = state != _lastProgressState;
+        bool valueChanged = completed != _lastProgressValue &&
+            (stateChanged || _lastProgressValue == ulong.MaxValue ||
+             Math.Abs((long)completed - (long)_lastProgressValue) >= 5 ||
+             (nowMs - _lastProgressTickMs) >= ProgressUpdateMinIntervalMs);
+
+        if (force || stateChanged)
+        {
+            _ = TaskbarNative.SetProgressState(_taskbarPtr, hwnd, state);
+            _lastProgressState = state;
+        }
+
+        if (force || stateChanged || valueChanged)
+        {
+            _ = TaskbarNative.SetProgressValue(_taskbarPtr, hwnd, completed, ProgressTotal);
+            _lastProgressValue = completed;
+            _lastProgressTickMs = nowMs;
+        }
     }
 
     private void UpdateButtons()
@@ -209,12 +307,15 @@ public sealed class TaskbarThumbnailController : IDisposable
         _disposed = true;
         _chrome.TaskbarButtonCreated -= OnTaskbarButtonCreated;
         _chrome.TaskbarButtonClicked -= OnTaskbarButtonClicked;
-        _session.StateChanged -= UpdateButtons;
+        _session.StateChanged -= OnSessionStateChanged;
+        _engine.TimePosChanged -= OnTimePosChanged;
 
         DestroyIcons();
 
         if (_taskbarPtr != IntPtr.Zero)
         {
+            if (_chrome.Hwnd != IntPtr.Zero)
+                _ = TaskbarNative.SetProgressState(_taskbarPtr, _chrome.Hwnd, TaskbarNative.TbpfNoProgress);
             Marshal.Release(_taskbarPtr);
             _taskbarPtr = IntPtr.Zero;
         }

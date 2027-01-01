@@ -15,6 +15,9 @@ public static partial class PowerNative
     public const uint WmPowerBroadcast = 0x0218;
     public const nuint PbtApmSuspend = 0x0004;
     public const uint DeviceNotifyWindowHandle = 0x00000000;
+    public const uint WmWtsSessionChange = 0x02B1;
+    public const nuint WtsSessionLock = 0x7;
+    public const uint NotifyForThisSession = 0;
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     public static partial ExecutionState SetThreadExecutionState(ExecutionState flags);
@@ -25,4 +28,12 @@ public static partial class PowerNative
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool UnregisterSuspendResumeNotification(IntPtr handle);
+
+    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WTSRegisterSessionNotification(IntPtr hWnd, uint dwFlags);
+
+    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WTSUnRegisterSessionNotification(IntPtr hWnd);
 }

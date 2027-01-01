@@ -29,8 +29,14 @@ public static unsafe partial class TaskbarNative
     private const uint ImageIcon = 1;
     private const uint LrLoadFromFile = 0x0010;
     private const int HrInitVtableSlot = 3;
+    private const int SetProgressValueVtableSlot = 9;
+    private const int SetProgressStateVtableSlot = 10;
     private const int ThumbBarAddButtonsVtableSlot = 15;
     private const int ThumbBarUpdateButtonsVtableSlot = 16;
+
+    public const uint TbpfNoProgress = 0x0;
+    public const uint TbpfNormal = 0x2;
+    public const uint TbpfPaused = 0x8;
 
     public static readonly Guid ClsidTaskbarList = new("56FDF344-FD6D-11d0-958A-006097C9A090");
     public static readonly Guid IidTaskbarList3 = new("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF");
@@ -79,6 +85,26 @@ public static unsafe partial class TaskbarNative
         }
 
         return true;
+    }
+
+    public static int SetProgressValue(IntPtr taskbarPtr, IntPtr hwnd, ulong completed, ulong total)
+    {
+        if (taskbarPtr == IntPtr.Zero || hwnd == IntPtr.Zero)
+            return -1;
+
+        IntPtr* vtable = *(IntPtr**)taskbarPtr;
+        var fn = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, ulong, ulong, int>)vtable[SetProgressValueVtableSlot];
+        return fn(taskbarPtr, hwnd, completed, total);
+    }
+
+    public static int SetProgressState(IntPtr taskbarPtr, IntPtr hwnd, uint flags)
+    {
+        if (taskbarPtr == IntPtr.Zero || hwnd == IntPtr.Zero)
+            return -1;
+
+        IntPtr* vtable = *(IntPtr**)taskbarPtr;
+        var fn = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, int>)vtable[SetProgressStateVtableSlot];
+        return fn(taskbarPtr, hwnd, flags);
     }
 
     public static int AddButtons(IntPtr taskbarPtr, IntPtr hwnd, ThumbButton[] buttons)
