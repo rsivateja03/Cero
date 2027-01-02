@@ -380,24 +380,28 @@ public sealed class MpvEngine : IMediaEngine
 
     public void SetChapter(long chapterIndex) => SetPropertyInt64("chapter", chapterIndex);
 
-    public string? TakeScreenshot()
+    public string? TakeScreenshot(string? directory = null, ScreenshotFormat format = ScreenshotFormat.Png, bool includeSubtitles = true)
     {
         if (!IsInitialized)
             return null;
 
-        string screenshotsDir = ScreenshotPathBuilder.GetDefaultDirectory();
+        string screenshotsDir = string.IsNullOrWhiteSpace(directory)
+            ? ScreenshotPathBuilder.GetDefaultDirectory()
+            : directory.Trim();
+        ScreenshotTarget target;
         try
         {
             Directory.CreateDirectory(screenshotsDir);
+            string ext = format.ToMpvValue();
+            target = ScreenshotPathBuilder.Build(screenshotsDir, DateTimeOffset.Now, extension: ext);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            AppLog.Warn(nameof(MpvEngine), $"Could not ensure screenshots directory '{screenshotsDir}'", ex);
+            AppLog.Warn(nameof(MpvEngine), $"Could not prepare screenshot path '{screenshotsDir}'", ex);
             return null;
         }
 
-        ScreenshotTarget target = ScreenshotPathBuilder.Build(screenshotsDir, DateTimeOffset.Now);
-        CommandAsync("screenshot-to-file", target.FullPath, "subtitles");
+        CommandAsync("screenshot-to-file", target.FullPath, includeSubtitles ? "subtitles" : "video");
         return target.DisplayPath;
     }
 

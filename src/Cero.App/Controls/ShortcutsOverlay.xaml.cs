@@ -9,6 +9,7 @@ public sealed partial class ShortcutsOverlay : UserControl
     private Func<Preferences>? _getPreferences;
     private Action? _onOpened;
     private Action? _onClosed;
+    private Preferences? _lastPopulatedPreferences;
 
     public bool IsOpen { get; private set; }
 
@@ -37,9 +38,25 @@ public sealed partial class ShortcutsOverlay : UserControl
 
         IsOpen = true;
         _onOpened?.Invoke();
-        ShortcutOverlayBuilder.Populate(ShortcutsOverlayLeft, ShortcutsOverlayRight, _getPreferences());
+        Preferences prefs = _getPreferences();
+        if (!ReferenceEquals(prefs, _lastPopulatedPreferences))
+        {
+            ShortcutOverlayBuilder.Populate(ShortcutsOverlayLeft, ShortcutsOverlayRight, prefs);
+            _lastPopulatedPreferences = prefs;
+        }
         ShortcutsOverlayCard.IsHitTestVisible = true;
         ShortcutsOverlayCard.Opacity = 1;
+    }
+
+    public void InvalidateCache()
+    {
+        _lastPopulatedPreferences = null;
+        if (IsOpen && _getPreferences is not null)
+        {
+            Preferences prefs = _getPreferences();
+            ShortcutOverlayBuilder.Populate(ShortcutsOverlayLeft, ShortcutsOverlayRight, prefs);
+            _lastPopulatedPreferences = prefs;
+        }
     }
 
     public bool HideIfOpen()

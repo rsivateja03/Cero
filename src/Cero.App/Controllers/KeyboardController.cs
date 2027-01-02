@@ -1,4 +1,5 @@
 using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Cero.App.Controls;
 using Cero.App.Engine;
@@ -14,9 +15,11 @@ using Windows.UI.Core;
 namespace Cero.App.Controllers;
 
 /// <summary>Routes rebindable single-key and Ctrl/Shift/Alt chord shortcuts using PlayerSession as source of truth.</summary>
-public sealed class KeyboardController
+public sealed class KeyboardController : IDisposable
 {
     private const double SpeedStep = 0.1;
+    private const double HoldBoostSpeed = 2.0;
+    private const int SpaceHoldThresholdMs = 250;
 
     private readonly IMediaEngine _engine;
     private double _volumeStep = 5.0;
@@ -31,15 +34,25 @@ public sealed class KeyboardController
     private readonly StatsOverlay _statsOverlay;
     private readonly ToastController _toast;
     private readonly Action _togglePlaylist;
+    private readonly Action _toggleLoopFile;
+    private readonly Action _takeScreenshot;
     private readonly Action _cycleShaders;
     private readonly Action _toggleAlwaysOnTop;
+    private readonly Action _toggleCompactOverlay;
     private readonly ShortcutsOverlay _shortcutsOverlay;
     private readonly Action _openFile;
     private readonly Action _openSettings;
     private readonly Action _closeWindow;
+    private readonly DispatcherTimer _spaceHoldTimer;
 
     private IReadOnlyDictionary<ShortcutChord, ShortcutAction> _keymap = new Dictionary<ShortcutChord, ShortcutAction>();
     private IReadOnlyDictionary<ShortcutChord, CustomShortcut> _customKeymap = new Dictionary<ShortcutChord, CustomShortcut>();
+    private bool _spaceDown;
+    private bool _spaceStartedWhilePlaying;
+    private bool _spaceBoostActive;
+    private bool _spaceBoostChangedSpeed;
+    private double _speedBeforeBoost = 1.0;
+    private bool _disposed;
 
     public KeyboardController(
         IMediaEngine engine,
@@ -52,8 +65,11 @@ public sealed class KeyboardController
         StatsOverlay statsOverlay,
         ToastController toast,
         Action togglePlaylist,
+        Action toggleLoopFile,
+        Action takeScreenshot,
         Action cycleShaders,
         Action toggleAlwaysOnTop,
+        Action toggleCompactOverlay,
         ShortcutsOverlay shortcutsOverlay,
         Action openFile,
         Action openSettings,
@@ -69,12 +85,18 @@ public sealed class KeyboardController
         _statsOverlay = statsOverlay;
         _toast = toast;
         _togglePlaylist = togglePlaylist;
+        _toggleLoopFile = toggleLoopFile;
+        _takeScreenshot = takeScreenshot;
         _cycleShaders = cycleShaders;
         _toggleAlwaysOnTop = toggleAlwaysOnTop;
+        _toggleCompactOverlay = toggleCompactOverlay;
         _shortcutsOverlay = shortcutsOverlay;
         _openFile = openFile;
         _openSettings = openSettings;
         _closeWindow = closeWindow;
+
+        _spaceHoldTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(SpaceHoldThresholdMs) };
+        _spaceHoldTimer.Tick += OnSpaceHoldTick;
     }
 
     public void UpdateKeymap(Preferences preferences)
@@ -115,6 +137,13 @@ public sealed class KeyboardController
                     e.Handled = true;
                     return true;
                 }
+
+                if (_chrome.IsCompactOverlay)
+                {
+                    _toggleCompactOverlay();
+                    e.Handled = true;
+                    return true;
+                }
             }
 
             return false;
@@ -125,6 +154,32 @@ public sealed class KeyboardController
         {
             if (!_session.HasMedia && !IsEmptyStateAction(action, _shortcutsOverlay.IsOpen))
                 return false;
+
+            // Hold Space for temporary 2x speed (tap toggles play/pause on release when playing; resumes immediately when paused).
+            if (action == ShortcutAction.PlayPause && !ctrl && !shift && !alt && e.Key == VirtualKey.Space)
+            {
+                if (_spaceDown)
+                {
+                    e.Handled = true;
+                    return true;
+                }
+
+                _spaceDown = true;
+                if (_session.IsPaused)
+                {
+                    _spaceStartedWhilePlaying = false;
+                    _transport.TogglePlayPause();
+                }
+                else
+                {
+                    _spaceStartedWhilePlaying = true;
+                    _spaceHoldTimer.Stop();
+                    _spaceHoldTimer.Start();
+                }
+
+                e.Handled = true;
+                return true;
+            }
 
             ExecuteAction(action);
             e.Handled = true;
@@ -142,6 +197,79 @@ public sealed class KeyboardController
         }
 
         return false;
+    }
+
+    public bool HandleKeyUp(KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Space || !_spaceDown)
+            return false;
+
+        _spaceHoldTimer.Stop();
+        bool wasBoost = _spaceBoostActive;
+        bool changedSpeed = _spaceBoostChangedSpeed;
+        bool wasPlayingStart = _spaceStartedWhilePlaying;
+        _spaceDown = false;
+        _spaceBoostActive = false;
+        _spaceBoostChangedSpeed = false;
+        _spaceStartedWhilePlaying = false;
+
+        if (wasBoost)
+        {
+            if (changedSpeed && _session.HasMedia)
+            {
+                _session.Speed = _speedBeforeBoost;
+                _engine.SetSpeed(_speedBeforeBoost);
+                _session.NotifyChanged();
+                _toast.Show($"Speed {_speedBeforeBoost:0.##}x", icon: AppIconId.Speed);
+            }
+        }
+        else if (wasPlayingStart && _session.HasMedia)
+        {
+            _transport.TogglePlayPause();
+        }
+
+        e.Handled = true;
+        return true;
+    }
+
+    public void CancelSpaceHold(bool restoreSpeed = true)
+    {
+        _spaceHoldTimer.Stop();
+        bool wasBoost = _spaceBoostActive;
+        bool changedSpeed = _spaceBoostChangedSpeed;
+        _spaceDown = false;
+        _spaceBoostActive = false;
+        _spaceBoostChangedSpeed = false;
+        _spaceStartedWhilePlaying = false;
+
+        if (wasBoost && changedSpeed && restoreSpeed && _session.HasMedia)
+        {
+            _session.Speed = _speedBeforeBoost;
+            _engine.SetSpeed(_speedBeforeBoost);
+            _session.NotifyChanged();
+        }
+    }
+
+    private void OnSpaceHoldTick(object? sender, object e)
+    {
+        _spaceHoldTimer.Stop();
+        if (_disposed || !_spaceDown || !_spaceStartedWhilePlaying || !_session.HasMedia || _session.IsPaused)
+            return;
+
+        _spaceBoostActive = true;
+        _speedBeforeBoost = _session.Speed;
+        if (Math.Abs(_session.Speed - HoldBoostSpeed) >= 0.01)
+        {
+            _spaceBoostChangedSpeed = true;
+            _session.Speed = HoldBoostSpeed;
+            _engine.SetSpeed(HoldBoostSpeed);
+            _session.NotifyChanged();
+            _toast.Show($"Speed {HoldBoostSpeed:0.##}x", icon: AppIconId.Speed);
+        }
+        else
+        {
+            _spaceBoostChangedSpeed = false;
+        }
     }
 
     private static bool IsEmptyStateAction(ShortcutAction action, bool shortcutsOverlayOpen) =>
@@ -251,9 +379,11 @@ public sealed class KeyboardController
             case ShortcutAction.TogglePlaylist:
                 _togglePlaylist();
                 break;
+            case ShortcutAction.ToggleLoopFile:
+                _toggleLoopFile();
+                break;
             case ShortcutAction.Screenshot:
-                if (_session.HasMedia && _engine.TakeScreenshot() is string savedPath)
-                    _toast.Show($"Saved {savedPath}", icon: AppIconId.Screenshot);
+                _takeScreenshot();
                 break;
             case ShortcutAction.OpenFile:
                 _openFile();
@@ -267,6 +397,10 @@ public sealed class KeyboardController
                 break;
             case ShortcutAction.ToggleAlwaysOnTop:
                 _toggleAlwaysOnTop();
+                break;
+            case ShortcutAction.ToggleCompactOverlay:
+                if (_session.HasMedia || _chrome.IsCompactOverlay)
+                    _toggleCompactOverlay();
                 break;
             case ShortcutAction.ToggleShortcutsOverlay:
                 _shortcutsOverlay.Toggle();
@@ -282,6 +416,9 @@ public sealed class KeyboardController
         if (!_session.HasMedia)
             return;
 
+        if (_spaceDown)
+            CancelSpaceHold(restoreSpeed: false);
+
         double next = Math.Clamp(Math.Round(_session.Speed + delta, 2), 0.25, 4.0);
         _session.Speed = next;
         _engine.SetSpeed(next);
@@ -291,4 +428,15 @@ public sealed class KeyboardController
 
     private static bool IsKeyDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _spaceHoldTimer.Stop();
+        _spaceHoldTimer.Tick -= OnSpaceHoldTick;
+        CancelSpaceHold(restoreSpeed: false);
+    }
 }

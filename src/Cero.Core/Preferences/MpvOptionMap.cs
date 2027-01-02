@@ -55,5 +55,12 @@ public static class MpvOptionMap
         VideoProfileMode.LowLatency => "low-latency",
         _ => "default"
     };
+
+    public static string ToMpvValue(this ScreenshotFormat format) => format switch
+    {
+        ScreenshotFormat.Jpg => "jpg",
+        ScreenshotFormat.Webp => "webp",
+        _ => "png"
+    };
 }
 

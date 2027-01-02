@@ -59,6 +59,7 @@ public sealed class ShortcutKeyTests
         Assert.True(defaults.ShowCtxSubtitles);
         Assert.True(defaults.ShowCtxChapters);
         Assert.True(defaults.ShowCtxInfo);
+        Assert.True(defaults.ShowCtxMiniPlayer);
         Assert.True(defaults.ShowCtxFullscreen);
 
         Assert.False(defaults.ShowCtxSeek);

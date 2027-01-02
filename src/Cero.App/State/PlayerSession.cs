@@ -23,6 +23,8 @@ public sealed class PlayerSession
     public bool CanPrevious { get; set; }
     public bool CanNext { get; set; }
     public bool IsFullscreen { get; set; }
+    public bool IsCompactOverlay { get; set; }
+    public bool IsLoopingFile { get; set; }
     public bool IsScrubbing { get; set; }
     public bool IsScrubPaused { get; set; }
 
@@ -66,6 +68,7 @@ public sealed class PlayerSession
         Chapters = [];
         CanPrevious = false;
         CanNext = false;
+        IsLoopingFile = false;
         IsScrubbing = false;
         IsScrubPaused = false;
         NotifyChanged();

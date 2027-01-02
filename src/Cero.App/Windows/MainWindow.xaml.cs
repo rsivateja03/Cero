@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
         _launchVideoOutput = Program.PreferencesStore.Current.VideoOutput;
         _launchVideoProfile = Program.PreferencesStore.Current.VideoProfile;
         InitializeComponent();
+        InitializeTimelineSliderBrushes();
 
         Title = "Cero";
         ExtendsContentIntoTitleBar = true;
@@ -107,6 +108,7 @@ public sealed partial class MainWindow : Window
             osdEdgeScrim: OsdEdgeScrim,
             osdTitleRow: OsdTitleRow,
             osdTimelineRow: OsdTimelineRow,
+            osdBottomControlsRow: OsdBottomControlsRow,
             osdLeftGroup: OsdLeftControlsGroup,
             osdCenterGroup: OsdCenterControlsGroup,
             osdRightOptionalGroup: OsdRightOptionalControlsGroup,
@@ -138,8 +140,11 @@ public sealed partial class MainWindow : Window
             applyOsdButtonVisibility: ApplyOsdButtonVisibility,
             applyIconStyle: ApplyIconStyle,
             togglePlaylist: TogglePlaylistFlyout,
+            toggleLoopFile: ToggleLoopFile,
+            takeScreenshot: TakeScreenshot,
             onShadersChanged: UpdateOsdActiveIndicators,
             toggleAlwaysOnTop: ToggleAlwaysOnTop,
+            toggleCompactOverlay: ToggleCompactOverlay,
             shortcutsOverlay: ShortcutsOverlay,
             openFile: OpenFileDialog,
             openSettings: () => OpenSettings(),
@@ -151,9 +156,11 @@ public sealed partial class MainWindow : Window
         _composer.Engine.PlaybackRestarted += OnSwitchPlaybackRestarted;
         _composer.Engine.FileFailed += OnSwitchFileFailed;
         _composer.Chrome.FullscreenChanged += OnFullscreenChanged;
+        _composer.Chrome.CompactOverlayChanged += OnCompactOverlayChanged;
         _composer.Chrome.MaximizedChanged += OnMaximizedChanged;
         _composer.Chrome.SystemSuspending += OnSystemSuspending;
-        _composer.Session.StateChanged += UpdateOsdActiveIndicators;
+        _composer.Session.StateChanged += OnSessionStateChanged;
+        _composer.Osd.VisibilityChanged += OnOsdVisibilityChangedForMini;
         StatsOverlay.VisibilityChanged += OnStatsVisibilityChanged;
         RootGrid.ActualThemeChanged += OnActualThemeChanged;
         Activated += MainWindow_Activated;
@@ -462,6 +469,7 @@ public sealed partial class MainWindow : Window
         Title = $"{Path.GetFileName(filePath)} — Cero";
 
         _composer.Osd.SetTitle(Path.GetFileNameWithoutExtension(filePath));
+        _composer.Keyboard.CancelSpaceHold(restoreSpeed: false);
         _composer.Osd.Reveal();
         _composer.TopBar.Refresh();
         _composer.Cursor.NotifyPointerActivity();
@@ -552,6 +560,12 @@ public sealed partial class MainWindow : Window
 
         StatsOverlay.Hide();
         _composer.Transport.ReleaseAwakeLock();
+        _composer.Keyboard.CancelSpaceHold(restoreSpeed: false);
+        _composer.Session.IsLoopingFile = false;
+        if (_composer.Engine.IsInitialized)
+            _composer.Engine.SetProperty("loop-file", "no");
+        if (_composer.Chrome.IsCompactOverlay)
+            _composer.Chrome.SetCompactOverlay(false);
         _composer.Timeline.Reset();
         _composer.Chrome.ClearVideoAspectRatio();
         _composer.Osd.SetTitle("Cero");
@@ -667,9 +681,11 @@ public sealed partial class MainWindow : Window
         _composer.Engine.PlaybackRestarted -= OnSwitchPlaybackRestarted;
         _composer.Engine.FileFailed -= OnSwitchFileFailed;
         _composer.Chrome.FullscreenChanged -= OnFullscreenChanged;
+        _composer.Chrome.CompactOverlayChanged -= OnCompactOverlayChanged;
         _composer.Chrome.MaximizedChanged -= OnMaximizedChanged;
         _composer.Chrome.SystemSuspending -= OnSystemSuspending;
-        _composer.Session.StateChanged -= UpdateOsdActiveIndicators;
+        _composer.Session.StateChanged -= OnSessionStateChanged;
+        _composer.Osd.VisibilityChanged -= OnOsdVisibilityChangedForMini;
         StatsOverlay.VisibilityChanged -= OnStatsVisibilityChanged;
 
         ReleaseSwapChainPtr(ref _pendingSwapChainPtr);

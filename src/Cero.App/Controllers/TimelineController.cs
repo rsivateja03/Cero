@@ -71,6 +71,7 @@ public sealed class TimelineController : IDisposable
     private int _lastThumbPhysW;
     private int _lastThumbPhysH;
     private bool _thumbnailsEnabled;
+    private bool _isCompactOverlay;
     private bool _isUpdatingFromEngine;
     private bool _scrubPausedEngine;
     private double _pressPointerX;
@@ -150,6 +151,21 @@ public sealed class TimelineController : IDisposable
             _lastThumbPhysW = 0;
             _lastThumbPhysH = 0;
             _hasCachedSliderOrigin = false;
+        }
+    }
+
+    public void SetCompactMode(bool isCompact)
+    {
+        if (_isCompactOverlay == isCompact)
+            return;
+
+        _isCompactOverlay = isCompact;
+        if (isCompact)
+        {
+            _previewThumbHost.Visibility = Visibility.Collapsed;
+            _cachedCardWidth = 0;
+            _lastMeasureThumbVisible = false;
+            HidePreview();
         }
     }
 
@@ -470,7 +486,7 @@ public sealed class TimelineController : IDisposable
         }
 
         string? currentPath = _session.CurrentPath;
-        bool showThumb = _thumbnailsEnabled && !string.IsNullOrWhiteSpace(currentPath);
+        bool showThumb = !_isCompactOverlay && _thumbnailsEnabled && !string.IsNullOrWhiteSpace(currentPath);
 
         double thumbW = 0;
         double thumbH = 0;

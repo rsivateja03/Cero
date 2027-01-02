@@ -141,11 +141,13 @@
                             <ToggleButton x:Name="ChipChapter" Content="Chapters" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipPlaylist" Content="Playlist" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipSpeed" Content="Speed" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipLoop" Content="Loop" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipScreenshot" Content="Screenshot" CornerRadius="{ThemeResource ControlCornerRadius}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ToggleButton x:Name="ChipShaders" Content="Shaders" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipStats" Content="Stats" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                            <ToggleButton x:Name="ChipMiniPlayer" Content="Mini player" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipAlwaysOnTop" Content="Always on top" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
                         </StackPanel>

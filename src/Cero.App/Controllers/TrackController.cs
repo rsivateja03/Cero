@@ -61,6 +61,7 @@ public sealed class TrackController : IDisposable
         {
             _engine.SetAudioTrack(id);
             _session.AudioTracks = MarkSelected(_session.AudioTracks, id);
+            UpdateButtonStates();
             _toast.Show($"Audio: Track {id}", icon: AppIconId.Audio);
         });
     }
@@ -73,6 +74,7 @@ public sealed class TrackController : IDisposable
         {
             _engine.SetSubTrack(id);
             _session.SubtitleTracks = MarkSelected(_session.SubtitleTracks, id);
+            UpdateButtonStates();
             _session.NotifyChanged();
             _toast.Show(id == "no" ? "Subtitles: Off" : $"Subtitles: Track {id}", icon: AppIconId.Subtitles);
         });
@@ -99,6 +101,7 @@ public sealed class TrackController : IDisposable
         {
             _engine.SetAudioTrack(nextId);
             _session.AudioTracks = MarkSelected(_session.AudioTracks, nextId);
+            UpdateButtonStates();
         }
 
         _toast.Show(toastLabel, icon: AppIconId.Audio);
@@ -114,6 +117,7 @@ public sealed class TrackController : IDisposable
         {
             _engine.SetSubTrack(nextId);
             _session.SubtitleTracks = MarkSelected(_session.SubtitleTracks, nextId);
+            UpdateButtonStates();
             _session.NotifyChanged();
         }
 
@@ -178,9 +182,29 @@ public sealed class TrackController : IDisposable
 
     public void UpdateButtonStates()
     {
-        _audioButton.IsEnabled = _session.HasMedia && _session.AudioTracks.Count > 0;
-        _subtitleButton.IsEnabled = _session.HasMedia && _session.SubtitleTracks.Count > 0;
-        _chapterButton.IsEnabled = _session.HasMedia && _session.Chapters.Count > 0;
+        bool hasMedia = _session.HasMedia;
+        _audioButton.IsEnabled = hasMedia && _session.AudioTracks.Count > 0;
+        _subtitleButton.IsEnabled = hasMedia && _session.SubtitleTracks.Count > 0;
+        _chapterButton.IsEnabled = hasMedia && _session.Chapters.Count > 0;
+
+        string audioTip = "Audio (A)";
+        if (hasMedia)
+        {
+            TrackItem activeAudio = _session.AudioTracks.FirstOrDefault(t => t.IsSelected);
+            if (!string.IsNullOrEmpty(activeAudio.Id))
+                audioTip = $"Audio: {activeAudio.Label} (A)";
+        }
+        ToolTipService.SetToolTip(_audioButton, audioTip);
+
+        string subTip = "Subtitles (S)";
+        if (hasMedia && _session.SubtitleTracks.Count > 0)
+        {
+            TrackItem activeSub = _session.SubtitleTracks.FirstOrDefault(t => t.IsSelected);
+            subTip = !string.IsNullOrEmpty(activeSub.Id)
+                ? $"Subtitles: {activeSub.Label} (S)"
+                : "Subtitles: Off (S)";
+        }
+        ToolTipService.SetToolTip(_subtitleButton, subTip);
     }
 
     public void ApplySubtitlePolicyToCurrent(Preferences prefs)

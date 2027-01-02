@@ -18,7 +18,8 @@
         PointerExited="RootGrid_PointerExited"
         PointerWheelChanged="RootGrid_PointerWheelChanged"
         PointerPressed="RootGrid_PointerPressed"
-        KeyDown="RootGrid_KeyDown">
+        KeyDown="RootGrid_KeyDown"
+        KeyUp="RootGrid_KeyUp">
 
         <!-- Pure libmpv D3D11 Composition Surface (isolated cursor host so hiding never affects UI overlays) -->
         <controls:CursorHostGrid
@@ -120,18 +121,30 @@
                 <Vector3Transition Duration="0:0:0.2" Components="Y" />
             </Grid.TranslationTransition>
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <Border
                 x:Name="TopBarSurface"
-                Grid.ColumnSpan="2"
+                Grid.ColumnSpan="3"
                 IsHitTestVisible="False" />
+
+            <Button
+                x:Name="ExitMiniPlayerButton"
+                Grid.Column="0"
+                Style="{StaticResource PlayerTopBarIconButtonStyle}"
+                Visibility="Collapsed"
+                VerticalAlignment="Top"
+                ToolTipService.ToolTip="Exit mini player (C / Esc)"
+                Click="ExitMiniPlayerButton_Click">
+                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEE47;" FontSize="14" IsHitTestVisible="False" />
+            </Button>
 
             <Grid
                 x:Name="TopBarDragArea"
-                Grid.Column="0"
+                Grid.Column="1"
                 Height="{StaticResource PlayerTopBarHeight}"
                 VerticalAlignment="Top"
                 Background="Transparent" />
@@ -139,7 +152,7 @@
             <!-- Custom WinUI Caption Controls (flat in gradient/panel, rounded pill in floating mode) -->
             <Border
                 x:Name="TopBarCaptionPill"
-                Grid.Column="1"
+                Grid.Column="2"
                 Height="{StaticResource PlayerTopBarHeight}"
                 VerticalAlignment="Top">
                 <StackPanel
@@ -206,6 +219,70 @@
                     Typography.NumeralAlignment="Tabular" />
             </StackPanel>
         </Border>
+
+        <!-- Dedicated Theme-Free Center Transport for Mini Player -->
+        <Grid
+            x:Name="MiniCenterControls"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Visibility="Collapsed"
+            Opacity="0"
+            IsHitTestVisible="False"
+            PointerEntered="MiniCenterControls_PointerEntered"
+            PointerExited="MiniCenterControls_PointerExited">
+            <Grid.OpacityTransition>
+                <ScalarTransition Duration="0:0:0.2" />
+            </Grid.OpacityTransition>
+            <Grid.Resources>
+                <SolidColorBrush x:Key="ButtonBackground" Color="#80000000" />
+                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#B3000000" />
+                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#CC000000" />
+                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#44000000" />
+                <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonForeground" Color="#F2FFFFFF" />
+                <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFFFF" />
+                <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FFFFFFFF" />
+                <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#55FFFFFF" />
+            </Grid.Resources>
+            <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+                <Button
+                    x:Name="MiniPrevButton"
+                    Width="38"
+                    Height="38"
+                    Padding="0"
+                    CornerRadius="19"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="Previous file (Shift+Left)"
+                    Click="PreviousTrackButton_Click">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE892;" FontSize="15" IsHitTestVisible="False" />
+                </Button>
+                <Button
+                    x:Name="MiniPlayPauseButton"
+                    Width="54"
+                    Height="54"
+                    Padding="0"
+                    CornerRadius="27"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="Play / Pause (Space)"
+                    Click="PlayPauseButton_Click">
+                    <FontIcon x:Name="MiniPlayPauseGlyph" FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="22" IsHitTestVisible="False" />
+                </Button>
+                <Button
+                    x:Name="MiniNextButton"
+                    Width="38"
+                    Height="38"
+                    Padding="0"
+                    CornerRadius="19"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="Next file (Shift+Right)"
+                    Click="NextTrackButton_Click">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE893;" FontSize="15" IsHitTestVisible="False" />
+                </Button>
+            </StackPanel>
+        </Grid>
 
         <!-- Bottom Auto-Hiding OSD Bar -->
         <Border
@@ -322,7 +399,7 @@
                 </Grid>
 
                 <!-- Row 2: Tracks & Info (Left), Transport (Center), Volume & Window (Right) -->
-                <Grid Grid.Row="2">
+                <Grid x:Name="OsdBottomControlsRow" Grid.Row="2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -483,6 +560,14 @@
                                 </Button.Flyout>
                             </Button>
                             <Button
+                                x:Name="LoopButton"
+                                Style="{StaticResource PlayerBarButtonStyle}"
+                                Visibility="Collapsed"
+                                ToolTipService.ToolTip="Loop file (L)"
+                                Click="LoopButton_Click">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8ED;" FontSize="17" IsHitTestVisible="False" />
+                            </Button>
+                            <Button
                                 x:Name="ScreenshotButton"
                                 Style="{StaticResource PlayerBarButtonStyle}"
                                 Visibility="Collapsed"
@@ -513,6 +598,14 @@
                                 ToolTipService.ToolTip="Fullscreen (F)"
                                 Click="FullscreenButton_Click">
                                 <ContentControl x:Name="FullscreenIconHost" Width="20" Height="20" IsTabStop="False" IsHitTestVisible="False" />
+                            </Button>
+                            <Button
+                                x:Name="MiniPlayerButton"
+                                Style="{StaticResource PlayerBarButtonStyle}"
+                                Visibility="Collapsed"
+                                ToolTipService.ToolTip="Mini player (C)"
+                                Click="MiniPlayerButton_Click">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEE49;" FontSize="16" IsHitTestVisible="False" />
                             </Button>
                             <Button
                                 x:Name="AlwaysOnTopButton"

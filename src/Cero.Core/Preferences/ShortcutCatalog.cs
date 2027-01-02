@@ -46,11 +46,13 @@ public static class ShortcutCatalog
         (ShortcutAction.PreviousFile, "Previous file"),
         (ShortcutAction.NextFile, "Next file"),
         (ShortcutAction.TogglePlaylist, "Playlist"),
+        (ShortcutAction.ToggleLoopFile, "Loop file"),
         (ShortcutAction.Screenshot, "Screenshot"),
         (ShortcutAction.OpenFile, "Open file"),
         (ShortcutAction.OpenSettings, "Settings"),
         (ShortcutAction.ToggleStats, "Info"),
         (ShortcutAction.ToggleAlwaysOnTop, "Always on top"),
+        (ShortcutAction.ToggleCompactOverlay, "Mini player"),
         (ShortcutAction.ToggleShortcutsOverlay, "Shortcuts overlay"),
         (ShortcutAction.CloseWindow, "Close window")
     ];
@@ -73,6 +75,7 @@ public static class ShortcutCatalog
                 new("Speed − / +", ShortcutAction.SpeedDown, ShortcutAction.SpeedUp),
                 new("Chapters", ShortcutAction.PreviousChapter, ShortcutAction.NextChapter),
                 new("Previous / Next file", ShortcutAction.PreviousFile, ShortcutAction.NextFile),
+                new("Loop file", ShortcutAction.ToggleLoopFile),
                 new("Playlist", ShortcutAction.TogglePlaylist)
             ],
             DefaultColumn: 0),
@@ -99,6 +102,7 @@ public static class ShortcutCatalog
             "\uE740",
             [
                 new("Fullscreen", ShortcutAction.Fullscreen),
+                new("Mini player", ShortcutAction.ToggleCompactOverlay),
                 new("Always on top", ShortcutAction.ToggleAlwaysOnTop),
                 new("Cycle shaders", ShortcutAction.CycleShaders),
                 new("Info", ShortcutAction.ToggleStats),
@@ -128,6 +132,7 @@ public static class ShortcutCatalog
                 ShortcutAction.NextChapter,
                 ShortcutAction.PreviousFile,
                 ShortcutAction.NextFile,
+                ShortcutAction.ToggleLoopFile,
                 ShortcutAction.TogglePlaylist)),
         new(
             "Audio & Subtitles",
@@ -147,6 +152,7 @@ public static class ShortcutCatalog
             "\uE771",
             BuildOverlayRows(
                 ShortcutAction.Fullscreen,
+                ShortcutAction.ToggleCompactOverlay,
                 ShortcutAction.ToggleAlwaysOnTop,
                 ShortcutAction.CycleShaders,
                 ShortcutAction.ToggleStats,

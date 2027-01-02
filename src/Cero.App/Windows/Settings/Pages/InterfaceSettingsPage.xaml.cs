@@ -55,9 +55,11 @@ public sealed partial class InterfaceSettingsPage : UserControl, ISettingsPage
             new(ChipStats, p => p.ShowStatsButton, (p, v) => p with { ShowStatsButton = v }),
             new(ChipVolume, p => p.ShowVolumeControls, (p, v) => p with { ShowVolumeControls = v }),
             new(ChipSpeed, p => p.ShowSpeedButton, (p, v) => p with { ShowSpeedButton = v }),
+            new(ChipLoop, p => p.ShowLoopButton, (p, v) => p with { ShowLoopButton = v }),
             new(ChipScreenshot, p => p.ShowScreenshotButton, (p, v) => p with { ShowScreenshotButton = v }),
             new(ChipShaders, p => p.ShowShadersButton, (p, v) => p with { ShowShadersButton = v }),
             new(ChipPlaylist, p => p.ShowPlaylistButton, (p, v) => p with { ShowPlaylistButton = v }),
+            new(ChipMiniPlayer, p => p.ShowMiniPlayerButton, (p, v) => p with { ShowMiniPlayerButton = v }),
             new(ChipAlwaysOnTop, p => p.ShowAlwaysOnTopButton, (p, v) => p with { ShowAlwaysOnTopButton = v }),
             new(ChipFullscreen, p => p.ShowFullscreenButton, (p, v) => p with { ShowFullscreenButton = v })
         ];

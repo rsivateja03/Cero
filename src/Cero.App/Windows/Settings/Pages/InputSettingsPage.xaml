@@ -141,6 +141,7 @@
                             <ToggleButton x:Name="ChipCtxAlwaysOnTop" Content="Always on top" CornerRadius="{ThemeResource ControlCornerRadius}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton x:Name="ChipCtxMiniPlayer" Content="Mini player" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipCtxFullscreen" Content="Fullscreen" CornerRadius="{ThemeResource ControlCornerRadius}" />
                             <ToggleButton x:Name="ChipCtxShortcuts" Content="Shortcuts" CornerRadius="{ThemeResource ControlCornerRadius}" />
                         </StackPanel>

@@ -69,6 +69,7 @@ public sealed partial class InputSettingsPage : UserControl, ISettingsPage
             new(ChipCtxScreenshot, p => p.ShowCtxScreenshot, (p, v) => p with { ShowCtxScreenshot = v }),
             new(ChipCtxInfo, p => p.ShowCtxInfo, (p, v) => p with { ShowCtxInfo = v }),
             new(ChipCtxAlwaysOnTop, p => p.ShowCtxAlwaysOnTop, (p, v) => p with { ShowCtxAlwaysOnTop = v }),
+            new(ChipCtxMiniPlayer, p => p.ShowCtxMiniPlayer, (p, v) => p with { ShowCtxMiniPlayer = v }),
             new(ChipCtxFullscreen, p => p.ShowCtxFullscreen, (p, v) => p with { ShowCtxFullscreen = v }),
             new(ChipCtxShortcuts, p => p.ShowCtxShortcuts, (p, v) => p with { ShowCtxShortcuts = v })
         ];

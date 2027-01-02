@@ -65,6 +65,7 @@ public sealed class PlayerComposer : IDisposable
         Border osdEdgeScrim,
         UIElement osdTitleRow,
         UIElement osdTimelineRow,
+        UIElement osdBottomControlsRow,
         UIElement osdLeftGroup,
         UIElement osdCenterGroup,
         UIElement osdRightOptionalGroup,
@@ -96,8 +97,11 @@ public sealed class PlayerComposer : IDisposable
         Action<Preferences> applyOsdButtonVisibility,
         Action<IconStyleMode> applyIconStyle,
         Action togglePlaylist,
+        Action toggleLoopFile,
+        Action takeScreenshot,
         Action onShadersChanged,
         Action toggleAlwaysOnTop,
+        Action toggleCompactOverlay,
         ShortcutsOverlay shortcutsOverlay,
         Action openFile,
         Action openSettings,
@@ -125,6 +129,7 @@ public sealed class PlayerComposer : IDisposable
             rootContainer,
             osdTitleRow,
             osdTimelineRow,
+            osdBottomControlsRow,
             osdLeftGroup,
             osdCenterGroup,
             osdRightOptionalGroup,
@@ -224,7 +229,7 @@ public sealed class PlayerComposer : IDisposable
             Transport,
             Volume));
 
-        Keyboard = new KeyboardController(
+        Keyboard = Track(new KeyboardController(
             Engine,
             Session,
             Chrome,
@@ -235,12 +240,15 @@ public sealed class PlayerComposer : IDisposable
             statsOverlay,
             Toast,
             togglePlaylist,
+            toggleLoopFile,
+            takeScreenshot,
             Shaders.Cycle,
             toggleAlwaysOnTop,
+            toggleCompactOverlay,
             shortcutsOverlay,
             openFile,
             openSettings,
-            closeWindow: window.Close);
+            closeWindow: window.Close));
 
         MediaCoordinator = Track(new SystemMediaCoordinator(
             SystemMedia,

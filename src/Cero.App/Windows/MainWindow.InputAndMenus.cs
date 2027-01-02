@@ -135,8 +135,8 @@ public sealed partial class MainWindow
 
         _lastPointerPos = pos;
 
-        bool nearTop = pos.Y <= TopBarController.ProximityHeightDip;
-        bool nearBottom = pos.Y >= RootGrid.ActualHeight - OsdController.ProximityHeightDip;
+        bool nearTop = _composer.Chrome.IsCompactOverlay || pos.Y <= TopBarController.ProximityHeightDip;
+        bool nearBottom = _composer.Chrome.IsCompactOverlay || pos.Y >= RootGrid.ActualHeight - OsdController.ProximityHeightDip;
 
         _composer.TopBar.SetPointerNearTop(nearTop);
         _composer.Osd.SetPointerNearBottom(nearBottom);
@@ -153,6 +153,9 @@ public sealed partial class MainWindow
     private void RootGrid_KeyDown(object sender, KeyRoutedEventArgs e) =>
         _composer.Keyboard.HandleKeyDown(e);
 
+    private void RootGrid_KeyUp(object sender, KeyRoutedEventArgs e) =>
+        _composer.Keyboard.HandleKeyUp(e);
+
     private void OsdBar_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
         _composer.Osd.SetPointerInsideOsd(true);
@@ -167,6 +170,20 @@ public sealed partial class MainWindow
         _composer.Cursor.NotifyPointerActivity();
     }
 
+    private void MiniCenterControls_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        _composer.Osd.SetPointerInsideOsd(true);
+        _composer.TopBar.SetPointerNearTop(true);
+        _composer.Cursor.ForceVisible();
+    }
+
+    private void MiniCenterControls_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _composer.Osd.SetPointerInsideOsd(false);
+        _composer.TopBar.SetPointerNearTop(false);
+        _composer.Cursor.NotifyPointerActivity();
+    }
+
     private void OsdTitleContainer_SizeChanged(object sender, SizeChangedEventArgs e) =>
         _composer.Osd.UpdateTitleClip();
 
@@ -178,12 +195,14 @@ public sealed partial class MainWindow
 
     private void AudioTrackFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         _composer.Tracks.PopulateAudioFlyout(AudioTrackFlyout);
     }
 
     private void AudioDeviceFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         PopulateAudioDeviceItems(AudioDeviceFlyout.Items);
     }
@@ -230,12 +249,14 @@ public sealed partial class MainWindow
 
     private void SubtitleTrackFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         _composer.Tracks.PopulateSubtitleFlyout(SubtitleTrackFlyout);
     }
 
     private void ChapterFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         _composer.Tracks.PopulateChapterFlyout(ChapterFlyout);
     }
@@ -320,6 +341,7 @@ public sealed partial class MainWindow
 
     private void SpeedFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         PopulateSpeedItems(SpeedFlyout.Items);
     }
@@ -351,9 +373,7 @@ public sealed partial class MainWindow
 
     private void ScreenshotButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_composer.Session.HasMedia && _composer.Engine.TakeScreenshot() is string savedPath)
-            _composer.Toast.Show($"Saved {savedPath}", icon: AppIconId.Screenshot);
-
+        TakeScreenshot();
         RestoreKeyboardFocus();
     }
 
@@ -426,12 +446,14 @@ public sealed partial class MainWindow
 
     private void ShadersFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         _composer.Shaders.PopulateItems(ShadersFlyout.Items);
     }
 
     private void PlaylistFlyout_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetFlyoutOpen(true);
         PlaylistFlyoutBuilder.Populate(
             PlaylistListView,
@@ -460,6 +482,7 @@ public sealed partial class MainWindow
 
     private void PlayerContextMenu_Opening(object sender, object e)
     {
+        _composer.Keyboard.CancelSpaceHold();
         _composer.Osd.SetContextMenuOpen(true);
         _composer.Cursor.ForceVisible();
         WindowNativeMethods.ResetCursorToArrow();
@@ -474,6 +497,7 @@ public sealed partial class MainWindow
             HasChapters: _composer.Session.Chapters.Count > 0,
             HasShaders: prefs.ShaderPaths.Count > 0,
             IsAlwaysOnTop: _composer.Chrome.IsAlwaysOnTop,
+            IsCompactOverlay: _composer.Chrome.IsCompactOverlay,
             IsFullscreen: _composer.Chrome.IsFullscreen);
         var actions = new PlayerContextMenuActions(
             TogglePlayPause: _composer.Transport.TogglePlayPause,
@@ -485,17 +509,14 @@ public sealed partial class MainWindow
             PopulateChapterItems: _composer.Tracks.PopulateChapterItems,
             PopulateShaderItems: _composer.Shaders.PopulateItems,
             PopulateSpeedItems: PopulateSpeedItems,
-            TakeScreenshot: () =>
-            {
-                if (_composer.Session.HasMedia && _composer.Engine.TakeScreenshot() is string savedPath)
-                    _composer.Toast.Show($"Saved {savedPath}", icon: AppIconId.Screenshot);
-            },
+            TakeScreenshot: TakeScreenshot,
             ToggleInfo: () =>
             {
                 if (_composer.Session.HasMedia)
                     StatsOverlay.Toggle();
             },
             ToggleAlwaysOnTop: ToggleAlwaysOnTop,
+            ToggleCompactOverlay: ToggleCompactOverlay,
             ToggleFullscreen: _composer.Chrome.ToggleFullscreen,
             ToggleShortcutsOverlay: ShortcutsOverlay.Toggle,
             OpenFile: OpenFileDialog,

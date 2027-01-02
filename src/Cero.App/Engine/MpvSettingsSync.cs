@@ -36,6 +36,9 @@ public static class MpvSettingsSync
             _ => "oversample"
         });
         engine.SetProperty("hr-seek", preferences.HrSeek.ToMpvValue());
+        engine.SetProperty("screenshot-format", preferences.ScreenshotFormat.ToMpvValue());
+        engine.SetPropertyInt64("screenshot-jpeg-quality", preferences.ScreenshotQuality);
+        engine.SetPropertyInt64("screenshot-webp-quality", preferences.ScreenshotQuality);
 
         engine.SetPropertyInt64("volume-max", preferences.MaxVolume);
         engine.SetProperty("alang", preferences.PreferredAudioLanguages);

@@ -12,6 +12,7 @@ public sealed record PlayerContextMenuState(
     bool HasChapters,
     bool HasShaders,
     bool IsAlwaysOnTop,
+    bool IsCompactOverlay,
     bool IsFullscreen);
 
 public sealed record PlayerContextMenuActions(
@@ -27,6 +28,7 @@ public sealed record PlayerContextMenuActions(
     Action TakeScreenshot,
     Action ToggleInfo,
     Action ToggleAlwaysOnTop,
+    Action ToggleCompactOverlay,
     Action ToggleFullscreen,
     Action ToggleShortcutsOverlay,
     Action OpenFile,
@@ -87,7 +89,7 @@ public static class PlayerContextMenuBuilder
         if (prefs.ShowCtxSpeed)
             AddSubMenu(items, "Speed", state.HasMedia, actions.PopulateSpeedItems);
 
-        if (prefs.ShowCtxScreenshot || prefs.ShowCtxInfo || prefs.ShowCtxAlwaysOnTop || prefs.ShowCtxFullscreen)
+        if (prefs.ShowCtxScreenshot || prefs.ShowCtxInfo || prefs.ShowCtxAlwaysOnTop || prefs.ShowCtxMiniPlayer || prefs.ShowCtxFullscreen)
             AddSeparatorIfNeeded(items);
 
         if (prefs.ShowCtxScreenshot)
@@ -97,7 +99,10 @@ public static class PlayerContextMenuBuilder
             AddItem(items, "Info", state.HasMedia, actions.ToggleInfo);
 
         if (prefs.ShowCtxAlwaysOnTop)
-            AddItem(items, state.IsAlwaysOnTop ? "Unpin from top" : "Always on top", isEnabled: true, actions.ToggleAlwaysOnTop);
+            AddItem(items, state.IsAlwaysOnTop ? "Unpin from top" : "Always on top", isEnabled: !state.IsCompactOverlay, actions.ToggleAlwaysOnTop);
+
+        if (prefs.ShowCtxMiniPlayer)
+            AddItem(items, state.IsCompactOverlay ? "Exit mini player" : "Mini player", state.HasMedia || state.IsCompactOverlay, actions.ToggleCompactOverlay);
 
         if (prefs.ShowCtxFullscreen)
             AddItem(items, state.IsFullscreen ? "Exit fullscreen" : "Fullscreen", isEnabled: true, actions.ToggleFullscreen);

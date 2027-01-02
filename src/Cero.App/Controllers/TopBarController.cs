@@ -16,6 +16,10 @@ public sealed class TopBarController : IDisposable
     private const double MinEdgeScrimHeightDip = 72.0;
     private const double MaxEdgeScrimHeightDip = 128.0;
     private const double EdgeScrimHeightFraction = 0.15;
+    private const double MinCompactScrimHeightDip = 48.0;
+    private const double MaxCompactScrimHeightDip = 72.0;
+    private const double CompactScrimHeightFraction = 0.25;
+    private const byte CompactScrimMaxAlpha = 0x99;
     private const double FlushCaptionButtonWidth = 46.0;
     private const double FloatingCaptionButtonWidth = 38.0;
     private const float HiddenSlideOffsetY = -12.0f;
@@ -35,6 +39,8 @@ public sealed class TopBarController : IDisposable
     private int _panelSurfaceOpacityPercent = 80;
     private bool _isVisible = true;
     private bool _isPointerNearTop;
+    private bool _isCompactOverlay;
+    private readonly SolidColorBrush _transparentBrush = new(Colors.Transparent);
     private bool _disposed;
 
     public bool IsPointerNearTop => _isPointerNearTop;
@@ -76,10 +82,23 @@ public sealed class TopBarController : IDisposable
     private void UpdateEdgeScrimHeight()
     {
         double rootHeight = _rootContainer.ActualHeight;
-        double target = rootHeight > 0
-            ? Math.Clamp(rootHeight * EdgeScrimHeightFraction, MinEdgeScrimHeightDip, MaxEdgeScrimHeightDip)
-            : 104.0;
+        double target = _isCompactOverlay
+            ? (rootHeight > 0
+                ? Math.Clamp(rootHeight * CompactScrimHeightFraction, MinCompactScrimHeightDip, MaxCompactScrimHeightDip)
+                : 56.0)
+            : (rootHeight > 0
+                ? Math.Clamp(rootHeight * EdgeScrimHeightFraction, MinEdgeScrimHeightDip, MaxEdgeScrimHeightDip)
+                : 104.0);
         _topBarEdgeScrim.Height = target;
+    }
+
+    public void SetCompactMode(bool isCompact)
+    {
+        if (_isCompactOverlay == isCompact)
+            return;
+
+        _isCompactOverlay = isCompact;
+        ApplyLayout(_layoutMode);
     }
 
     public void SetHideDelay(double seconds)
@@ -98,20 +117,20 @@ public sealed class TopBarController : IDisposable
     {
         _layoutMode = layout;
 
-        if (layout == OsdLayoutMode.SolidPanel)
+        if (!_isCompactOverlay && layout == OsdLayoutMode.SolidPanel)
         {
             _topBarRegion.Height = 32;
             _topBarDragArea.Height = 32;
             _topBarCaptionPill.Height = 32;
             _topBarCaptionPill.Margin = new Thickness(0);
             _topBarCaptionPill.Padding = new Thickness(0);
-            _topBarCaptionPill.Background = new SolidColorBrush(Colors.Transparent);
+            _topBarCaptionPill.Background = _transparentBrush;
             _topBarCaptionPill.BorderThickness = new Thickness(0);
             _topBarCaptionPill.BorderBrush = null;
             _topBarCaptionPill.CornerRadius = new CornerRadius(0);
             SetCaptionButtonWidths(FlushCaptionButtonWidth);
         }
-        else if (layout == OsdLayoutMode.FloatingPill)
+        else if (!_isCompactOverlay && layout == OsdLayoutMode.FloatingPill)
         {
             _topBarRegion.Height = 42;
             _topBarDragArea.Height = 42;
@@ -129,7 +148,7 @@ public sealed class TopBarController : IDisposable
             _topBarCaptionPill.Height = 32;
             _topBarCaptionPill.Margin = new Thickness(0);
             _topBarCaptionPill.Padding = new Thickness(0);
-            _topBarCaptionPill.Background = new SolidColorBrush(Colors.Transparent);
+            _topBarCaptionPill.Background = _transparentBrush;
             _topBarCaptionPill.BorderThickness = new Thickness(0);
             _topBarCaptionPill.BorderBrush = null;
             _topBarCaptionPill.CornerRadius = new CornerRadius(0);
@@ -149,6 +168,19 @@ public sealed class TopBarController : IDisposable
 
     public void ApplyScrimTheme()
     {
+        if (_isCompactOverlay)
+        {
+            _topBarSurface.Background = _transparentBrush;
+            _topBarSurface.BorderThickness = new Thickness(0);
+            _topBarSurface.BorderBrush = null;
+            _topBarCaptionPill.Background = _transparentBrush;
+            _topBarCaptionPill.BorderThickness = new Thickness(0);
+            _topBarCaptionPill.BorderBrush = null;
+            _topBarEdgeScrim.Background = OsdSurfaceHelper.BuildLinearScrim(Colors.Black, CompactScrimMaxAlpha, darkAtStart: true);
+            _topBarEdgeScrim.Opacity = _isVisible ? 1 : 0;
+            return;
+        }
+
         Brush surfaceBrush = OsdSurfaceHelper.BuildSurfaceBrush(_panelSurfaceOpacityPercent);
         Brush borderBrush = OsdSurfaceHelper.ResolveSurfaceBorderBrush();
 
@@ -164,7 +196,7 @@ public sealed class TopBarController : IDisposable
 
         if (_layoutMode == OsdLayoutMode.FloatingPill)
         {
-            _topBarSurface.Background = new SolidColorBrush(Colors.Transparent);
+            _topBarSurface.Background = _transparentBrush;
             _topBarSurface.BorderThickness = new Thickness(0);
             _topBarSurface.BorderBrush = null;
             _topBarEdgeScrim.Background = null;
@@ -176,7 +208,7 @@ public sealed class TopBarController : IDisposable
         }
 
         Color baseColor = OsdSurfaceHelper.ResolveScrimBaseColor();
-        _topBarSurface.Background = new SolidColorBrush(Colors.Transparent);
+        _topBarSurface.Background = _transparentBrush;
         _topBarSurface.BorderThickness = new Thickness(0);
         _topBarSurface.BorderBrush = null;
         _topBarEdgeScrim.Background = OsdSurfaceHelper.BuildLinearScrim(baseColor, OsdSurfaceHelper.PercentToAlpha(_edgeGradientOpacityPercent), darkAtStart: true);
@@ -241,7 +273,7 @@ public sealed class TopBarController : IDisposable
         _topBarRegion.Opacity = visible ? 1 : 0;
         _topBarRegion.Translation = visible ? Vector3.Zero : new Vector3(0, HiddenSlideOffsetY, 0);
         _topBarRegion.IsHitTestVisible = visible;
-        _topBarEdgeScrim.Opacity = visible && _layoutMode == OsdLayoutMode.EdgeGradient ? 1 : 0;
+        _topBarEdgeScrim.Opacity = visible && (_isCompactOverlay || _layoutMode == OsdLayoutMode.EdgeGradient) ? 1 : 0;
     }
 
     private void SetCaptionButtonWidths(double width)

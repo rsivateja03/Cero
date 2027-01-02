@@ -29,6 +29,10 @@ public sealed class WindowChromeController : IDisposable
     private bool _hasCustomWindowSize;
     private double? _manualBoxFraction;
     private bool _wasMaximizedBeforeFullscreen;
+    private bool _wasMaximizedBeforeCompact;
+    private bool _hasCompactRestoreBounds;
+    private RectInt32 _compactRestoreBounds;
+    private bool _isSwitchingPresenter;
     private bool _fitWindowToVideo;
     private double _videoAspectRatio;
     private RectInt32 _lastRestoredBounds;
@@ -47,19 +51,23 @@ public sealed class WindowChromeController : IDisposable
     public bool FitWindowToVideo => _fitWindowToVideo;
     public bool HasCustomWindowSize => _hasCustomWindowSize;
     public bool IsFullscreen => _window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+    public bool IsCompactOverlay => _window.AppWindow.Presenter.Kind == AppWindowPresenterKind.CompactOverlay;
     public bool IsMaximized => _overlapped.State == OverlappedPresenterState.Maximized;
     public bool IsAlwaysOnTop => !_disposed && _overlapped.IsAlwaysOnTop;
 
     public void SetAlwaysOnTop(bool enabled)
     {
-        if (!_disposed)
+        if (_disposed || IsCompactOverlay)
+            return;
+
+        if (_overlapped.IsAlwaysOnTop != enabled)
             _overlapped.IsAlwaysOnTop = enabled;
     }
 
     public bool ToggleAlwaysOnTop()
     {
-        if (_disposed)
-            return false;
+        if (_disposed || IsCompactOverlay)
+            return IsAlwaysOnTop;
 
         bool next = !_overlapped.IsAlwaysOnTop;
         _overlapped.IsAlwaysOnTop = next;
@@ -67,6 +75,7 @@ public sealed class WindowChromeController : IDisposable
     }
 
     public event Action<bool>? FullscreenChanged;
+    public event Action<bool>? CompactOverlayChanged;
     public event Action<bool>? MaximizedChanged;
 
     public WindowChromeController(Window window)
@@ -114,25 +123,7 @@ public sealed class WindowChromeController : IDisposable
             bool hadBounds = _hasRestoredBounds;
             RectInt32 restoredBounds = _lastRestoredBounds;
             _wasMaximizedBeforeFullscreen = false;
-            WithTransitionsDisabled(() =>
-            {
-                RestoreOverlapped();
-                _overlapped.Restore();
-                if (hadBounds)
-                {
-                    _window.AppWindow.MoveAndResize(restoredBounds);
-                    if (_fitWindowToVideo && _videoAspectRatio > 0)
-                        ApplyVideoAspectFit();
-                }
-                else if (_fitWindowToVideo && _videoAspectRatio > 0)
-                {
-                    ApplyVideoAspectFit();
-                }
-                else
-                {
-                    ApplyFixedAutofit();
-                }
-            });
+            WithPresenterSwitch(() => RestoreOverlappedState(wasMaximized: false, hadBounds, restoredBounds, forceRestore: true));
             return;
         }
 
@@ -191,35 +182,73 @@ public sealed class WindowChromeController : IDisposable
 
         if (fullscreen)
         {
-            _wasMaximizedBeforeFullscreen = IsMaximized;
-            WithTransitionsDisabled(() => _window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen));
+            if (IsCompactOverlay)
+            {
+                _wasMaximizedBeforeFullscreen = _wasMaximizedBeforeCompact;
+            }
+            else
+            {
+                _wasMaximizedBeforeFullscreen = IsMaximized;
+                SnapshotRestoredBounds();
+            }
+            WithPresenterSwitch(() => _window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen));
         }
         else
         {
             bool hadBounds = _hasRestoredBounds;
             RectInt32 restoredBounds = _lastRestoredBounds;
-            WithTransitionsDisabled(() =>
-            {
-                RestoreOverlapped();
-                if (_wasMaximizedBeforeFullscreen)
-                    _overlapped.Maximize();
-                else if (hadBounds)
-                {
-                    _window.AppWindow.MoveAndResize(restoredBounds);
-                    if (_fitWindowToVideo && _videoAspectRatio > 0)
-                        ApplyVideoAspectFit();
-                }
-                else
-                    ApplyFixedAutofit();
-            });
+            WithPresenterSwitch(() => RestoreOverlappedState(_wasMaximizedBeforeFullscreen, hadBounds, restoredBounds));
         }
     }
 
     public void ToggleFullscreen() => SetFullscreen(!IsFullscreen);
 
+    public void SetCompactOverlay(bool compact)
+    {
+        if (_disposed || IsCompactOverlay == compact)
+            return;
+
+        if (compact)
+        {
+            if (IsFullscreen)
+            {
+                _wasMaximizedBeforeCompact = _wasMaximizedBeforeFullscreen;
+            }
+            else
+            {
+                _wasMaximizedBeforeCompact = IsMaximized;
+                SnapshotRestoredBounds();
+            }
+            _hasCompactRestoreBounds = _hasRestoredBounds;
+            _compactRestoreBounds = _lastRestoredBounds;
+
+            var presenter = CompactOverlayPresenter.Create();
+            presenter.InitialSize = CompactOverlaySize.Medium;
+            WithPresenterSwitch(() =>
+            {
+                _window.AppWindow.SetPresenter(presenter);
+                RectInt32 outerBounds = GetCurrentDisplayArea().OuterBounds;
+                double monitorRatio = outerBounds.Height > 0 ? (double)outerBounds.Width / outerBounds.Height : 16.0 / 9.0;
+                double scale = GetDpiScale();
+                int targetW = (int)Math.Round(440.0 * scale);
+                int targetH = Math.Max(1, (int)Math.Round(targetW / monitorRatio));
+                _window.AppWindow.Resize(new SizeInt32(targetW, targetH));
+            });
+        }
+        else
+        {
+            bool hadBounds = _hasCompactRestoreBounds || _hasRestoredBounds;
+            RectInt32 restoredBounds = _hasCompactRestoreBounds ? _compactRestoreBounds : _lastRestoredBounds;
+            _hasCompactRestoreBounds = false;
+            WithPresenterSwitch(() => RestoreOverlappedState(_wasMaximizedBeforeCompact, hadBounds, restoredBounds));
+        }
+    }
+
+    public void ToggleCompactOverlay() => SetCompactOverlay(!IsCompactOverlay);
+
     public RectInt32 GetRestoredBounds()
     {
-        if (!_disposed && !IsFullscreen && _overlapped.State == OverlappedPresenterState.Restored)
+        if (!_disposed && !IsFullscreen && !IsCompactOverlay && _overlapped.State == OverlappedPresenterState.Restored)
         {
             PointInt32 pos = _window.AppWindow.Position;
             SizeInt32 size = _window.AppWindow.Size;
@@ -319,7 +348,7 @@ public sealed class WindowChromeController : IDisposable
         bool focused = WindowNativeMethods.SetForegroundWindow(hwnd);
         _window.Activate();
 
-        if (!focused && !_overlapped.IsAlwaysOnTop && !IsFullscreen)
+        if (!focused && !_overlapped.IsAlwaysOnTop && !IsFullscreen && !IsCompactOverlay)
         {
             _overlapped.IsAlwaysOnTop = true;
             _overlapped.IsAlwaysOnTop = false;
@@ -329,7 +358,7 @@ public sealed class WindowChromeController : IDisposable
 
     public void UpdateMinimumSize()
     {
-        if (_disposed || IsFullscreen)
+        if (_disposed || IsFullscreen || IsCompactOverlay)
             return;
 
         RectInt32 workArea = GetCurrentWorkArea();
@@ -354,7 +383,7 @@ public sealed class WindowChromeController : IDisposable
         if (_disposed)
             return;
 
-        if (IsFullscreen)
+        if (IsFullscreen || IsCompactOverlay)
             RestoreOverlapped();
 
         if (_overlapped.State != OverlappedPresenterState.Restored)
@@ -451,6 +480,59 @@ public sealed class WindowChromeController : IDisposable
         return _window.Content?.XamlRoot?.RasterizationScale is double rs && rs > 0 ? rs : 1.0;
     }
 
+    private void SnapshotRestoredBounds()
+    {
+        if (_overlapped.State != OverlappedPresenterState.Restored)
+            return;
+
+        PointInt32 pos = _window.AppWindow.Position;
+        SizeInt32 size = _window.AppWindow.Size;
+        _lastRestoredBounds = new RectInt32(pos.X, pos.Y, size.Width, size.Height);
+        _hasRestoredBounds = true;
+    }
+
+    private void RestoreOverlappedState(bool wasMaximized, bool hadBounds, RectInt32 restoredBounds, bool forceRestore = false)
+    {
+        RestoreOverlapped();
+        if (forceRestore)
+            _overlapped.Restore();
+
+        if (wasMaximized)
+        {
+            _overlapped.Maximize();
+        }
+        else if (hadBounds)
+        {
+            _window.AppWindow.MoveAndResize(restoredBounds);
+            if (_fitWindowToVideo && _videoAspectRatio > 0)
+                ApplyVideoAspectFit();
+        }
+        else if (_fitWindowToVideo && _videoAspectRatio > 0)
+        {
+            ApplyVideoAspectFit();
+        }
+        else
+        {
+            ApplyFixedAutofit();
+        }
+    }
+
+    private void WithPresenterSwitch(Action action)
+    {
+        _isSwitchingPresenter = true;
+        try
+        {
+            WithTransitionsDisabled(action);
+        }
+        finally
+        {
+            _isSwitchingPresenter = false;
+        }
+
+        if (!IsFullscreen && !IsCompactOverlay)
+            UpdateMinimumSize();
+    }
+
     private void WithTransitionsDisabled(Action action)
     {
         IntPtr hwnd = Hwnd;
@@ -499,7 +581,10 @@ public sealed class WindowChromeController : IDisposable
             return;
 
         if (args.DidPresenterChange)
+        {
             FullscreenChanged?.Invoke(IsFullscreen);
+            CompactOverlayChanged?.Invoke(IsCompactOverlay);
+        }
 
         bool isMaximized = IsMaximized;
         bool maximizeStateChanged = isMaximized != _lastIsMaximized;
@@ -513,7 +598,7 @@ public sealed class WindowChromeController : IDisposable
 
         if (args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange)
         {
-            if (!IsFullscreen && _overlapped.State == OverlappedPresenterState.Restored)
+            if (!_isSwitchingPresenter && !IsFullscreen && !IsCompactOverlay && _overlapped.State == OverlappedPresenterState.Restored)
             {
                 PointInt32 pos = _window.AppWindow.Position;
                 SizeInt32 size = _window.AppWindow.Size;
@@ -521,7 +606,8 @@ public sealed class WindowChromeController : IDisposable
                 _hasRestoredBounds = true;
             }
 
-            UpdateMinimumSize();
+            if (!_isSwitchingPresenter)
+                UpdateMinimumSize();
         }
     }
 
@@ -537,7 +623,7 @@ public sealed class WindowChromeController : IDisposable
 
     private void CenterWindow()
     {
-        if (_disposed || IsFullscreen || _overlapped.State != OverlappedPresenterState.Restored)
+        if (_disposed || IsFullscreen || IsCompactOverlay || _overlapped.State != OverlappedPresenterState.Restored)
             return;
 
         RectInt32 workArea = GetCurrentWorkArea();
@@ -549,7 +635,7 @@ public sealed class WindowChromeController : IDisposable
 
     private void ApplyWindowSize(int targetOuterW, int targetOuterH, RectInt32 workArea)
     {
-        if (_disposed || IsFullscreen || _overlapped.State != OverlappedPresenterState.Restored)
+        if (_disposed || IsFullscreen || IsCompactOverlay || _overlapped.State != OverlappedPresenterState.Restored)
             return;
 
         int x;
@@ -644,7 +730,7 @@ public sealed class WindowChromeController : IDisposable
     private void LockSizingRect(nuint edge, ref WinRect rect)
     {
         double ratio = _videoAspectRatio;
-        if (!_fitWindowToVideo || ratio <= 0 || IsFullscreen || _overlapped.State != OverlappedPresenterState.Restored)
+        if (!_fitWindowToVideo || ratio <= 0 || IsFullscreen || IsCompactOverlay || _overlapped.State != OverlappedPresenterState.Restored)
             return;
 
         var (frameW, frameH) = GetFrameInsetsPx();
@@ -719,7 +805,7 @@ public sealed class WindowChromeController : IDisposable
 
     private void RecordManualSize(WinRect outerRect)
     {
-        if (_disposed || IsFullscreen || _overlapped.State != OverlappedPresenterState.Restored)
+        if (_disposed || IsFullscreen || IsCompactOverlay || _overlapped.State != OverlappedPresenterState.Restored)
             return;
 
         RectInt32 outerBounds = GetCurrentDisplayArea().OuterBounds;

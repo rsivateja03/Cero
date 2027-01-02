@@ -202,3 +202,11 @@ public enum ClickGestureAction
     [JsonStringEnumMemberName("off")] Off
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<ScreenshotFormat>))]
+public enum ScreenshotFormat
+{
+    [JsonStringEnumMemberName("png")] Png,
+    [JsonStringEnumMemberName("jpg")] Jpg,
+    [JsonStringEnumMemberName("webp")] Webp
+}
+

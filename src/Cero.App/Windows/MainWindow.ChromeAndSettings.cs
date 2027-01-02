@@ -27,6 +27,19 @@ public sealed partial class MainWindow
 {
     private void OnStatsVisibilityChanged(bool isOpen) => UpdateOsdActiveIndicators();
 
+    private void OnSessionStateChanged()
+    {
+        UpdateOsdActiveIndicators();
+        SyncMiniPlayerControls();
+    }
+
+    private void SyncMiniPlayerControls()
+    {
+        MiniPlayPauseGlyph.Glyph = _composer.Session.IsPaused ? "\uE768" : "\uE769";
+        MiniPrevButton.IsEnabled = _composer.Session.CanPrevious;
+        MiniNextButton.IsEnabled = _composer.Session.CanNext;
+    }
+
     private void UpdateOsdActiveIndicators()
     {
         bool hasMedia = _composer.Session.HasMedia;
@@ -35,6 +48,7 @@ public sealed partial class MainWindow
         bool shaderActive = hasMedia && _composer.Shaders.HasActiveShaders;
         bool statsActive = hasMedia && StatsOverlay.IsOpen;
         bool speedActive = hasMedia && Math.Abs(_composer.Session.Speed - 1.0) >= 0.01;
+        bool loopActive = hasMedia && _composer.Session.IsLoopingFile;
         bool pinActive = _composer.Chrome.IsAlwaysOnTop;
 
         OsdButtonState.SetIsActive(AudioDeviceButton, audioDeviceActive);
@@ -42,14 +56,78 @@ public sealed partial class MainWindow
         OsdButtonState.SetIsActive(ShadersButton, shaderActive);
         OsdButtonState.SetIsActive(StatsButton, statsActive);
         OsdButtonState.SetIsActive(SpeedButton, speedActive);
+        OsdButtonState.SetIsActive(LoopButton, loopActive);
+        ToolTipService.SetToolTip(LoopButton, loopActive ? "Loop file: On (L)" : "Loop file (L)");
+        OsdButtonState.SetIsActive(MiniPlayerButton, _composer.Chrome.IsCompactOverlay);
         OsdButtonState.SetIsActive(AlwaysOnTopButton, pinActive);
+    }
+
+    private void ToggleLoopFile()
+    {
+        if (!_composer.Session.HasMedia)
+            return;
+
+        bool next = !_composer.Session.IsLoopingFile;
+        _composer.Session.IsLoopingFile = next;
+        _composer.Engine.SetProperty("loop-file", next ? "inf" : "no");
+        UpdateOsdActiveIndicators();
+        _composer.Toast.Show(next ? "Loop file: On" : "Loop file: Off");
+    }
+
+    private void LoopButton_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleLoopFile();
+        RestoreKeyboardFocus();
+    }
+
+    private void MiniPlayerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_composer.Session.HasMedia || _composer.Chrome.IsCompactOverlay)
+            ToggleCompactOverlay();
+        RestoreKeyboardFocus();
+    }
+
+    private void ExitMiniPlayerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_composer.Chrome.IsCompactOverlay)
+            ToggleCompactOverlay();
+        RestoreKeyboardFocus();
+    }
+
+    private void OnOsdVisibilityChangedForMini(bool isVisible)
+    {
+        bool show = _composer.Chrome.IsCompactOverlay && isVisible;
+        MiniCenterControls.Opacity = show ? 1 : 0;
+        MiniCenterControls.IsHitTestVisible = show;
+    }
+
+    private void TakeScreenshot()
+    {
+        if (!_composer.Session.HasMedia)
+            return;
+
+        Preferences prefs = Program.PreferencesStore.Current;
+        if (_composer.Engine.TakeScreenshot(prefs.ScreenshotDirectory, prefs.ScreenshotFormat, prefs.ScreenshotIncludeSubtitles) is string savedPath)
+            _composer.Toast.Show($"Saved {savedPath}", icon: AppIconId.Screenshot);
+        else
+            _composer.Toast.Show("Screenshot failed — check save folder", icon: AppIconId.Screenshot);
     }
 
     private void ToggleAlwaysOnTop()
     {
+        if (_composer.Chrome.IsCompactOverlay)
+            return;
+
         bool pinned = _composer.Chrome.ToggleAlwaysOnTop();
         SyncAlwaysOnTopUi(pinned);
         _composer.Toast.Show(pinned ? "Always on top: On" : "Always on top: Off");
+    }
+
+    private void ToggleCompactOverlay()
+    {
+        bool next = !_composer.Chrome.IsCompactOverlay;
+        _composer.Chrome.SetCompactOverlay(next);
+        _composer.Toast.Show(next ? "Mini player: On" : "Mini player: Off");
     }
 
     private void SyncAlwaysOnTopUi(bool pinned)
@@ -82,6 +160,7 @@ public sealed partial class MainWindow
         VolumeSlider.Visibility = volVis;
 
         SpeedButton.Visibility = prefs.ShowSpeedButton ? Visibility.Visible : Visibility.Collapsed;
+        LoopButton.Visibility = prefs.ShowLoopButton ? Visibility.Visible : Visibility.Collapsed;
         ScreenshotButton.Visibility = prefs.ShowScreenshotButton ? Visibility.Visible : Visibility.Collapsed;
 
         // Prune removed shader paths and update libmpv if an active shader was deleted in Settings.
@@ -94,6 +173,7 @@ public sealed partial class MainWindow
             ShadersButton,
             hasShaders ? "GLSL Shaders (G)" : "No shaders imported (add in Settings)");
         PlaylistButton.Visibility = prefs.ShowPlaylistButton ? Visibility.Visible : Visibility.Collapsed;
+        MiniPlayerButton.Visibility = prefs.ShowMiniPlayerButton ? Visibility.Visible : Visibility.Collapsed;
         AlwaysOnTopButton.Visibility = prefs.ShowAlwaysOnTopButton ? Visibility.Visible : Visibility.Collapsed;
         FullscreenButton.Visibility = prefs.ShowFullscreenButton ? Visibility.Visible : Visibility.Collapsed;
 
@@ -384,10 +464,94 @@ public sealed partial class MainWindow
             isFullscreen ? AppIconId.FullscreenExit : AppIconId.FullscreenEnter,
             _currentIconStyle);
 
-        // Keep all three caption buttons visible and functional in fullscreen.
-        MinimizeButton.Visibility = Visibility.Visible;
-        MaximizeRestoreButton.Visibility = Visibility.Visible;
+        // Keep all three caption buttons visible and functional in fullscreen; hide Min/Max in CompactOverlay.
+        bool isCompact = _composer.Chrome.IsCompactOverlay;
+        MinimizeButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        MaximizeRestoreButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
         UpdateMaximizeRestoreGlyph();
+    }
+
+    private void OnCompactOverlayChanged(bool isCompact)
+    {
+        _composer.Session.IsCompactOverlay = isCompact;
+        _composer.Timeline.SetCompactMode(isCompact);
+        _composer.Osd.SetCompactMode(isCompact);
+        _composer.TopBar.SetCompactMode(isCompact);
+        MinimizeButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        MaximizeRestoreButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        UpdateMaximizeRestoreGlyph();
+        UpdateOsdActiveIndicators();
+        SyncMiniPlayerControls();
+        ApplyMiniSliderNeutralTheme(isCompact);
+
+        MiniCenterControls.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        bool showMini = isCompact && _composer.Osd.IsVisible;
+        MiniCenterControls.Opacity = showMini ? 1 : 0;
+        MiniCenterControls.IsHitTestVisible = showMini;
+        ExitMiniPlayerButton.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private readonly SolidColorBrush _timelineAccentBrush = new();
+    private readonly SolidColorBrush _timelineAccentHoverBrush = new();
+    private readonly SolidColorBrush _timelineAccentPressedBrush = new();
+    private readonly SolidColorBrush _timelineTrackBrush = new();
+    private readonly SolidColorBrush _timelineTrackHoverBrush = new();
+    private readonly SolidColorBrush _timelineTrackPressedBrush = new();
+    private readonly SolidColorBrush _timelineOuterThumbBrush = new();
+
+    private void InitializeTimelineSliderBrushes()
+    {
+        TimelineSlider.Resources["SliderTrackValueFill"] = _timelineAccentBrush;
+        TimelineSlider.Resources["SliderThumbBackground"] = _timelineAccentBrush;
+        TimelineSlider.Resources["SliderTrackValueFillPointerOver"] = _timelineAccentHoverBrush;
+        TimelineSlider.Resources["SliderThumbBackgroundPointerOver"] = _timelineAccentHoverBrush;
+        TimelineSlider.Resources["SliderTrackValueFillPressed"] = _timelineAccentPressedBrush;
+        TimelineSlider.Resources["SliderThumbBackgroundPressed"] = _timelineAccentPressedBrush;
+
+        TimelineSlider.Resources["SliderTrackFill"] = _timelineTrackBrush;
+        TimelineSlider.Resources["SliderTrackFillPointerOver"] = _timelineTrackHoverBrush;
+        TimelineSlider.Resources["SliderTrackFillPressed"] = _timelineTrackPressedBrush;
+        TimelineSlider.Resources["SliderOuterThumbBackground"] = _timelineOuterThumbBrush;
+        ApplyMiniSliderNeutralTheme(isCompact: false);
+    }
+
+    private void ApplyMiniSliderNeutralTheme(bool isCompact)
+    {
+        global::Windows.UI.Color accent;
+        if (isCompact)
+        {
+            accent = global::Windows.UI.Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF);
+            _timelineAccentBrush.Color = accent;
+            _timelineAccentHoverBrush.Color = global::Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+            _timelineAccentPressedBrush.Color = global::Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF);
+            _timelineOuterThumbBrush.Color = global::Windows.UI.Color.FromArgb(0xFF, 0x2A, 0x2A, 0x2A);
+        }
+        else
+        {
+            accent =
+                Application.Current?.Resources is ResourceDictionary resources &&
+                resources.TryGetValue("PlayerAccentBrush", out object value) &&
+                value is SolidColorBrush brush
+                    ? brush.Color
+                    : global::Windows.UI.Color.FromArgb(0xFF, 0x6C, 0xC0, 0x4A);
+            _timelineAccentBrush.Color = accent;
+            _timelineAccentHoverBrush.Color = ShadeColor(accent, 0.18);
+            _timelineAccentPressedBrush.Color = ShadeColor(accent, -0.15);
+            _timelineOuterThumbBrush.Color = global::Windows.UI.Color.FromArgb(0xFF, 0x3A, 0x3A, 0x3A);
+        }
+
+        _timelineTrackBrush.Color = global::Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF);
+        _timelineTrackHoverBrush.Color = global::Windows.UI.Color.FromArgb(0x77, 0xFF, 0xFF, 0xFF);
+        _timelineTrackPressedBrush.Color = global::Windows.UI.Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF);
+    }
+
+    private static global::Windows.UI.Color ShadeColor(global::Windows.UI.Color c, double delta)
+    {
+        static byte Blend(byte channel, double amount) => amount >= 0
+            ? (byte)Math.Clamp(Math.Round(channel + (255 - channel) * amount), 0, 255)
+            : (byte)Math.Clamp(Math.Round(channel * (1.0 + amount)), 0, 255);
+
+        return global::Windows.UI.Color.FromArgb(c.A, Blend(c.R, delta), Blend(c.G, delta), Blend(c.B, delta));
     }
 
     private void OnMaximizedChanged(bool isMaximized)
@@ -408,6 +572,7 @@ public sealed partial class MainWindow
         _isWindowActive = args.WindowActivationState != Microsoft.UI.Xaml.WindowActivationState.Deactivated;
         if (!_isWindowActive)
         {
+            _composer.Keyboard.CancelSpaceHold();
             _composer.Cursor.ForceVisible();
             _composer.Timeline.HidePreview();
         }
@@ -422,6 +587,8 @@ public sealed partial class MainWindow
     {
         _composer.Osd.ApplyScrimTheme();
         _composer.TopBar.ApplyScrimTheme();
+        ApplyMiniSliderNeutralTheme(_composer.Chrome.IsCompactOverlay);
+        ShortcutsOverlay.InvalidateCache();
     }
 
     private void ApplyCurrentScale()

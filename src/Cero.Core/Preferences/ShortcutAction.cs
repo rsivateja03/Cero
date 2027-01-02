@@ -28,11 +28,13 @@ public enum ShortcutAction
     [JsonStringEnumMemberName("PreviousFile")] PreviousFile,
     [JsonStringEnumMemberName("NextFile")] NextFile,
     [JsonStringEnumMemberName("TogglePlaylist")] TogglePlaylist,
+    [JsonStringEnumMemberName("ToggleLoopFile")] ToggleLoopFile,
     [JsonStringEnumMemberName("Screenshot")] Screenshot,
     [JsonStringEnumMemberName("OpenFile")] OpenFile,
     [JsonStringEnumMemberName("OpenSettings")] OpenSettings,
     [JsonStringEnumMemberName("ToggleStats")] ToggleStats,
     [JsonStringEnumMemberName("ToggleAlwaysOnTop")] ToggleAlwaysOnTop,
+    [JsonStringEnumMemberName("ToggleCompactOverlay")] ToggleCompactOverlay,
     [JsonStringEnumMemberName("ToggleShortcutsOverlay")] ToggleShortcutsOverlay,
     [JsonStringEnumMemberName("CloseWindow")] CloseWindow
 }

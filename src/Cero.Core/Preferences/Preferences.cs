@@ -6,7 +6,7 @@ namespace Cero.Core.Preferences;
 /// <summary>Immutable user preferences snapshot. Call <see cref="Normalize"/> to clamp and repair values.</summary>
 public sealed record Preferences
 {
-    public const int CurrentShortcutsVersion = 9;
+    public const int CurrentShortcutsVersion = 10;
     public const string DefaultSubFont = "Segoe UI";
     public const string DefaultSubColor = "#FFFFFFFF";
 
@@ -89,6 +89,12 @@ public sealed record Preferences
     public int? SavedWindowWidth { get; init; }
     public int? SavedWindowHeight { get; init; }
 
+    // Screenshots
+    public ScreenshotFormat ScreenshotFormat { get; init; } = ScreenshotFormat.Png;
+    public string ScreenshotDirectory { get; init; } = string.Empty;
+    public bool ScreenshotIncludeSubtitles { get; init; } = true;
+    public int ScreenshotQuality { get; init; } = 90;
+
     // OSD button visibility (Play/Pause, Previous, Next, and Settings are always shown)
     public bool ShowSeekButtons { get; init; } = false;
     public bool ShowAudioButton { get; init; } = true;
@@ -98,10 +104,12 @@ public sealed record Preferences
     public bool ShowStatsButton { get; init; } = true;
     public bool ShowVolumeControls { get; init; } = true;
     public bool ShowSpeedButton { get; init; } = false;
+    public bool ShowLoopButton { get; init; } = false;
     public bool ShowScreenshotButton { get; init; } = false;
     public bool ShowShadersButton { get; init; } = false;
     public bool ShowPlaylistButton { get; init; } = true;
     public bool ShowAlwaysOnTopButton { get; init; } = false;
+    public bool ShowMiniPlayerButton { get; init; } = false;
     public bool ShowFullscreenButton { get; init; } = true;
 
     // Right-click context menu item visibility (Open, Settings, and Close are always shown)
@@ -117,6 +125,7 @@ public sealed record Preferences
     public bool ShowCtxScreenshot { get; init; } = false;
     public bool ShowCtxInfo { get; init; } = true;
     public bool ShowCtxAlwaysOnTop { get; init; } = false;
+    public bool ShowCtxMiniPlayer { get; init; } = true;
     public bool ShowCtxFullscreen { get; init; } = true;
     public bool ShowCtxShortcuts { get; init; } = false;
 
@@ -154,11 +163,13 @@ public sealed record Preferences
             ["Shift+Left"] = ShortcutAction.PreviousFile,
             ["Shift+Right"] = ShortcutAction.NextFile,
             ["P"] = ShortcutAction.TogglePlaylist,
+            ["L"] = ShortcutAction.ToggleLoopFile,
             ["Ctrl+S"] = ShortcutAction.Screenshot,
             ["Ctrl+O"] = ShortcutAction.OpenFile,
             ["Ctrl+I"] = ShortcutAction.OpenSettings,
             ["I"] = ShortcutAction.ToggleStats,
             ["T"] = ShortcutAction.ToggleAlwaysOnTop,
+            ["C"] = ShortcutAction.ToggleCompactOverlay,
             ["Shift+191"] = ShortcutAction.ToggleShortcutsOverlay,
             ["Ctrl+W"] = ShortcutAction.CloseWindow
         });
@@ -259,6 +270,9 @@ public sealed record Preferences
             StatsDisplayMode = Enum.IsDefined(StatsDisplayMode) ? StatsDisplayMode : StatsDisplayMode.Toggle,
             OsdLayout = Enum.IsDefined(OsdLayout) ? OsdLayout : OsdLayoutMode.EdgeGradient,
             IconStyle = Enum.IsDefined(IconStyle) ? IconStyle : IconStyleMode.Solid,
+            ScreenshotFormat = Enum.IsDefined(ScreenshotFormat) ? ScreenshotFormat : ScreenshotFormat.Png,
+            ScreenshotDirectory = (ScreenshotDirectory ?? string.Empty).Trim(),
+            ScreenshotQuality = Math.Clamp(ScreenshotQuality, 10, 100),
             ShaderPaths = normalizedShaders,
             DefaultShaderPaths = normalizedDefaultShaders,
             MaxVolume = maxVolume,

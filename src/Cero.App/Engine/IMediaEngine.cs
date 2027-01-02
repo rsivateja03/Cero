@@ -51,7 +51,7 @@ public interface IMediaEngine : IDisposable
     void SetSubTrack(string trackId);
     void SetAudioTrack(string trackId);
     void SetChapter(long chapterIndex);
-    string? TakeScreenshot();
+    string? TakeScreenshot(string? directory = null, ScreenshotFormat format = ScreenshotFormat.Png, bool includeSubtitles = true);
     void ExecuteRawCommand(string[] args);
     void SetShaders(bool enabled, IReadOnlyList<string> shaderPaths);
     void SetProperty(string name, string value);
